@@ -1,0 +1,81 @@
+package publicationschedules
+
+import (
+	"net/http"
+	"time"
+
+	"go.laravel.com/validation"
+	"go.laravel.com/validation/rule"
+	"go.laravel.com/web"
+
+	"app/actions"
+	"app/models"
+	"app/support/api"
+	workspacectx "app/workspaces"
+)
+
+type StoreRequest struct {
+	ScheduledAt time.Time                     `json:"scheduled_at"`
+	Caption     validation.Sometimes[string]  `json:"caption"`
+	Notes       validation.Sometimes[*string] `json:"notes"`
+	Version     int                           `json:"version"`
+}
+
+func (f *StoreRequest) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.ScheduledAt, rule.Required),
+		rule.Field(&f.Caption, rule.Max(5000)),
+		rule.Field(&f.Notes, rule.Max(2000)),
+		rule.Field(&f.Version, rule.Bail, rule.Required, rule.Min(1)),
+	)
+}
+
+type responsePayload struct {
+	Publication  models.PublicationView `json:"publication"`
+	ContentStage models.ContentStage    `json:"content_stage"`
+}
+
+func Store(r *web.Request) *web.Response {
+	publicationID, ok := api.ParsePathUUID(r, "publication")
+	if !ok {
+		return web.Abort(http.StatusNotFound)
+	}
+
+	form, err := r.Validate[StoreRequest]()
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	access, _ := workspacectx.FromContext(r)
+	user := models.CurrentUser(r)
+
+	input := actions.SchedulePublicationInput{
+		ScheduledAt:     form.ScheduledAt,
+		ExpectedVersion: form.Version,
+	}
+	if caption, ok := form.Caption.Get(); ok {
+		c := caption
+		input.Caption = &c
+		input.HasCaption = true
+	}
+	if notes, ok := form.Notes.Get(); ok {
+		input.Notes = notes
+		input.HasNotes = true
+	}
+
+	view, stage, err := actions.SchedulePublication(
+		r,
+		access.Workspace.ID,
+		publicationID,
+		user.ID,
+		input,
+	)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return api.OK(responsePayload{
+		Publication:  view,
+		ContentStage: stage,
+	}).WithHeader("Cache-Control", "no-store")
+}

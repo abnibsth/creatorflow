@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="cf-app-bg" x1="36" y1="28" x2="468" y2="488" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#22E4FF" />
+      <stop offset="48%" stop-color="#0996FF" />
+      <stop offset="100%" stop-color="#004CFF" />
+    </linearGradient>
+    <linearGradient id="cf-app-lime" x1="256" y1="202" x2="416" y2="254" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#C4FF38" />
+      <stop offset="100%" stop-color="#9BE815" />
+    </linearGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="118" fill="url(#cf-app-bg)" />
+  <path
+    d="M314 136H264C166 136 108 198 108 278C108 338 148 376 204 376C242 376 266 360 286 340C296 330 308 326 324 326H336C350 326 360 319 368 306L384 280C387 274 383 268 376 268H298C272 268 254 280 242 302C232 318 222 324 206 324C180 324 164 304 164 274C164 224 198 190 254 190H284C294 190 302 185 308 176L322 150C326 143 321 136 314 136Z"
+    fill="#FFFFFF"
+  />
+  <path
+    d="M294 202H408C415 202 419 208 415 214L392 242C384 250 374 254 362 254H260C254 254 251 248 255 242L274 216C280 207 286 202 294 202Z"
+    fill="url(#cf-app-lime)"
+  />
+</svg>

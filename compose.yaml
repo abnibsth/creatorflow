@@ -1,0 +1,27 @@
+# Optional local PostgreSQL service for CreatorFlow development.
+# Skip this file if you already run PostgreSQL locally (native installer or Laragon).
+# Start: docker compose up -d postgres
+# Stop:  docker compose down
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: creatorflow-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-creatorflow}
+      TZ: UTC
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - creatorflow_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-creatorflow}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  creatorflow_pgdata:

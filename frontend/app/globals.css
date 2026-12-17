@@ -1,0 +1,63 @@
+@import "tailwindcss";
+
+:root {
+  --cf-canvas: #fafafa;
+  --cf-surface: #ffffff;
+  --cf-ink: #141719;
+  --cf-muted: #626a73;
+  --cf-border: #e5e7eb;
+  --cf-sky: #087ab7;
+  --cf-sky-deep: #065f8f;
+  --cf-lime: #d6f65b;
+  --cf-app-accent: #087ab7;
+  --cf-success: #187348;
+  --cf-warning: #956100;
+  --cf-danger: #b42318;
+}
+
+@theme inline {
+  --color-canvas: var(--cf-canvas);
+  --color-surface: var(--cf-surface);
+  --color-ink: var(--cf-ink);
+  --color-muted: var(--cf-muted);
+  --color-border: var(--cf-border);
+  --color-sky: var(--cf-sky);
+  --color-sky-deep: var(--cf-sky-deep);
+  --color-lime: var(--cf-lime);
+  --color-app-accent: var(--cf-app-accent);
+  --color-success: var(--cf-success);
+  --color-warning: var(--cf-warning);
+  --color-danger: var(--cf-danger);
+  --font-sans: var(--font-geist-sans), system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+html,
+body {
+  overflow-x: clip;
+}
+
+body {
+  background-color: var(--cf-canvas);
+  color: var(--cf-ink);
+  font-family: var(--font-sans);
+}
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--cf-app-accent);
+  outline-offset: 2px;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

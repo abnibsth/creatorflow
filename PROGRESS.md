@@ -1,0 +1,371 @@
+# CreatorFlow — Progress log
+
+## 2026-12-16 — Planning baseline
+- Documentation pack created: PRD, canonical AGENTS instructions, agent.md entrypoint, design reference and guide, architecture, roadmap, README.
+- Status: planning complete; Phase 0 not started. No application scaffold, dependencies, credentials, DB, migrations, API or UI implementation yet.
+- Checks: documentation package paths verified during packaging; application tests not run (no implementation).
+- Open decisions: verified Laravel Go beta version, installed local toolchain, production media storage, mail, AI provider, social OAuth approval, domain and pricing.
+- Next task: inspect repo and toolchain, follow Phase 0. Preserve existing work.
+
+## 2026-12-16 — Phase 0 (Foundation) — Partial (menunggu verifikasi lokal)
+- **Date / phase / task:** 2026-12-16 · Phase 0 — Foundation (monorepo config, Laravel Go `/api/v1` health & CSRF foundation, Next.js same-origin proxy & API client, DESIGN.md tokens & Phase 0 UI/app shell, CI skeleton, README).
+- **Scope and acceptance IDs:** Phase 0 gate (`ROADMAP.md`) dan persiapan `AC-12` (setup bersih dari README, koneksi DB, build/test pipeline). Belum mengklaim modul Phase 1–5 selesai.
+- **Verified manifest versions (dibaca langsung dari repo & cache modul):**
+  - Backend: Go `1.27`, `go.laravel.com v0.3.0` (`backend/go.mod`), PostgreSQL driver `go.laravel.com/db/postgres`.
+  - Frontend: Next.js `16.5.2`, React `19.3.1`, Tailwind CSS `4.3.3`, `@tailwindcss/turbopack 4.3.3`, ESLint `^10`, TypeScript `^5` (`frontend/package.json`).
+  - Scaffold instructions & lockfiles preserved: `backend/AGENTS.md`, `backend/.agents/`, `backend/go.sum`, `frontend/AGENTS.md`, `frontend/package-lock.json`.
+- **Files changed / created:**
+  - Root & CI: `.gitignore`, `compose.yaml`, `.github/workflows/ci.yml`, `README.md`, `PROGRESS.md`.
+  - Backend: `backend/.env.example`, `backend/storage/app/private/.gitkeep`, `backend/support/api/api.go`, `backend/services/services.go`, `backend/handlers/health/health.go`, `backend/handlers/csrf/csrf.go`, `backend/routes/api.go`, `backend/bootstrap/app.go`, `backend/tests/feature/health_test.go`.
+  - Frontend: `frontend/.env.example`, `frontend/.gitignore`, `frontend/package.json`, `frontend/lib/config.server.ts`, `frontend/lib/api/types.ts`, `frontend/lib/api/client.ts`, `frontend/lib/api/server.ts`, `frontend/app/api/v1/[...path]/route.ts`, `frontend/app/globals.css`, `frontend/app/layout.tsx`, `frontend/components/ui/button.tsx`, `frontend/components/ui/card.tsx`, `frontend/components/ui/status-badge.tsx`, `frontend/components/ui/state-panel.tsx`, `frontend/components/system/connectivity-panel.tsx`, `frontend/components/system/ssr-health-card.tsx`, `frontend/components/layout/app-shell.tsx`, `frontend/app/page.tsx`, `frontend/app/status/page.tsx`.
+- **Commands executed and actual results:**
+  - Seluruh panggilan `run_command` di lingkungan agent gagal sebelum mengeksekusi perintah dengan error: `failed to build host shell injection: failed to format agentapi script: Shell Injection Detected.` (dipicu oleh karakter backtick `` ` `` pada path profil Windows `C:\Users\PC`\`).
+  - Karena keterbatasan tooling tersebut, perintah verifikasi (`gofmt -l .`, `go vet ./...`, `go test ./...`, `go build ./...`, `npm run lint`, `npm run typecheck`, `npm run build`, `go run . migrate`, serta pengujian runtime browser) **belum dijalankan oleh agent** dan status Phase 0 ditandai **Partial / Menunggu verifikasi lokal**.
+- **UI verification / viewport evidence:** Belum diambil screenshot dari aplikasi berjalan karena server lokal tidak bisa dijalankan dari shell agent; verifikasi visual pada 360px, 768px, dan 1440px perlu dilakukan setelah server dijalankan lokal.
+- **Known blockers / assumptions:**
+  - **Blocker eksekusi agent:** Path user Windows `C:\Users\PC`` mengandung karakter backtick (`` ` ``) sehingga `run_command` ditolak oleh harness shell.
+  - **Asumsi DB lokal:** PostgreSQL lokal atau Docker (`compose.yaml`) perlu aktif dan `backend/.env` perlu memiliki `DATABASE_URL` dan `APP_KEY` yang valid sebelum `go run . migrate` dan `go test ./...` dijalankan.
+  - **Laravel Go v0.3.0 API:** Seluruh simbol (`APIPrefix`, `HandleCORS`, `Errors.Render`, `web.Stack`, `errors.AsType`, `validation.Errors.All`, `date.Now`, `db.SelectOne`, `laraveltest`) diverifikasi langsung dari kode sumber & dokumentasi terpasang `go.laravel.com@v0.3.0`.
+  - **Next.js 16.5.2 `cacheComponents: true`:** Komponen Server dinamis (`SsrHealthCard`) dibungkus `<Suspense>` dan Route Handler proxy tidak menggunakan `export const runtime`/`dynamic` legacy.
+- **Next task / suggested commit:**
+  - Jalankan verifikasi Phase 0 di PowerShell lokal (backend `gofmt`/`go vet`/`go test`/`go build` + `migrate` + `serve`; frontend `npm run lint`/`typecheck`/`build` + `npm run dev`; cek `http://localhost:3000/status`). Setelah gate Phase 0 lulus, lanjut ke **Phase 1 — Auth and workspace**.
+  - Suggested commit (commit hanya jika diminta): `chore: initialize creatorflow monorepo`
+
+## 2026-12-16 — Phase 1 (Auth and workspace) — Partial (menunggu verifikasi lokal)
+- **Date / phase / task:** 2026-12-16 · Phase 1 — Auth and workspace (UUID users/sessions/workspaces/workspace_members migrations, atomic register + owner workspace, session login/logout + CSRF + rate limit, tenant isolation middleware, profile & workspace settings APIs + feature tests, DESIGN.md landing/features/privacy/terms, login/register UI, guarded `/app` shell, overview empty state, settings UI).
+- **Scope and acceptance IDs:** `AC-01` (register atomik, validasi duplikat/format, login/logout mencabut sesi), `AC-02` (isolasi tenant `404` lintas workspace, otorisasi owner `403` untuk ubah workspace, `401` untuk guest).
+- **Files changed / created:**
+  - Backend:
+    - Migrations: `backend/database/migrations/0001_01_01_000000_create_users_table.go` (UUID `users` + UUID-compatible `sessions`), `backend/database/migrations/2026_12_16_000001_create_workspaces_tables.go`, `backend/database/migrations/migrations.go`.
+    - Models & factories: `backend/models/user.go`, `backend/models/workspace.go`, `backend/database/factories/workspace.go`.
+    - Tenant scoping & actions: `backend/workspaces/context.go`, `backend/actions/accounts.go`.
+    - Handlers & routes: `backend/handlers/registrations/registrations.go`, `backend/handlers/sessions/sessions.go`, `backend/handlers/me/me.go`, `backend/handlers/workspaces/workspaces.go`, `backend/handlers/overview/overview.go`, `backend/routes/api.go`.
+    - Feature tests: `backend/tests/feature/auth_workspace_test.go`.
+  - Frontend:
+    - API & utilities: `frontend/lib/api/types.ts`, `frontend/lib/api/client.ts`, `frontend/lib/api/server.ts`, `frontend/lib/timezones.ts`.
+    - UI primitives & shells: `frontend/components/ui/input.tsx`, `frontend/components/ui/select.tsx`, `frontend/components/ui/alert.tsx`, `frontend/components/marketing/marketing-nav.tsx`, `frontend/components/auth/auth-shell.tsx`, `frontend/components/layout/workspace-shell.tsx`.
+    - Public pages: `frontend/app/page.tsx`, `frontend/app/features/page.tsx`, `frontend/app/privacy/page.tsx`, `frontend/app/terms/page.tsx`.
+    - Auth pages & forms: `frontend/features/auth/login-form.tsx`, `frontend/features/auth/register-form.tsx`, `frontend/app/login/page.tsx`, `frontend/app/register/page.tsx`.
+    - Guarded app pages: `frontend/app/app/page.tsx`, `frontend/app/app/[workspaceId]/layout.tsx`, `frontend/app/app/[workspaceId]/page.tsx`, `frontend/app/app/[workspaceId]/overview/page.tsx`, `frontend/features/settings/settings-forms.tsx`, `frontend/app/app/[workspaceId]/settings/page.tsx`.
+  - Docs: `README.md`, `PROGRESS.md`.
+- **Commands executed and actual results:**
+  - Sama seperti Phase 0, `run_command` di sisi agent masih terblokir oleh error `Shell Injection Detected` akibat karakter backtick pada `C:\Users\PC`\`, sehingga migrasi, `go test -v ./...`, `go vet ./...`, `npm run lint`, `npm run typecheck`, `npm run build`, dan inspeksi browser pada `360px/768px/1440px` **belum dijalankan oleh agent**. Status ditandai **Partial — Menunggu verifikasi lokal**.
+- **UI verification / viewport evidence:** Belum diambil screenshot dari aplikasi berjalan; perlu dicek lokal di `360px`, `768px`, dan `1440px` saat server lokal aktif.
+- **Known blockers / assumptions:**
+  - **Blocker eksekusi agent:** Karakter backtick pada `C:\Users\PC`` memblokir `run_command`.
+  - **Migrasi DB lokal:** Karena migrasi awal `0001_01_01_000000_create_users_table.go` diperbarui memakai UUID sebelum rilis pertama, jika database lokal sudah pernah menjalankan migrasi scaffold sebelumnya (yang memakai bigint), gunakan database bersih (`go run . migrate:fresh` di lokal saja, jangan di produksi).
+  - **Review legal:** Konten `/privacy` dan `/terms` adalah draft MVP jujur yang tetap wajib ditinjau ulang sebelum peluncuran publik.
+- **Next task / suggested commit:**
+  - Jalankan verifikasi lokal Phase 0 + Phase 1 (`go vet`, `go run . migrate`, `go test -v ./...`, `go build ./...`, `npm run lint`, `npm run typecheck`, `npm run build`, dan uji browser register → overview → settings → logout → login). Setelah lulus, lanjut ke **Phase 2 — Ideas, Production & Script**.
+  - Suggested commit (commit hanya jika diminta): `feat: add workspace authentication`
+
+## 2026-12-16 — Phase 2 (Ideas, Production & Script) — Partial (menunggu verifikasi lokal)
+- **Date / phase / task:** 2026-12-16 · Phase 2 — Ideas, Production & Script (migrasi `ideas`, `contents`, `scripts`, `script_scenes`, `checklist_items`, `activity_events`; domain actions transaksional & optimistic locking; seluruh endpoint REST API Phase 2 + Overview dengan data nyata; feature tests backend; halaman Kotak Ide, Board/Daftar Produksi, Detail Konten, Checklist, Aktivitas, dan Editor Naskah & Scene di Next.js).
+- **Scope and acceptance IDs:**
+  - `AC-03`: CRUD Ide Konten, filter pencarian/tag/status + paginasi, arsip/pulihkan, validasi skema URL (`http`/`https`), dan konversi idempoten ke konten produksi (`201` pertama kali, `200` dengan konten yang sama pada percobaan ulang).
+  - `AC-04`: CRUD Konten Produksi, tampilan Board & Daftar, transisi stage terkontrol di backend (maju hanya 1 tahap bertetangga, mundur bebas sebelum `completed`, `completed` tidak boleh langsung dipilih manual, `reopen` dari `completed` ke `ready`), optimistic locking (`409 VERSION_CONFLICT`), arsip/pulihkan mempertahankan stage, checklist produksi CRUD, serta log aktivitas.
+  - `AC-05`: Editor Naskah (`hook`, `body` plain text/Markdown, `cta`) & rincian scene (`narration`, `visual`, `duration_seconds`), indikator belum disimpan, peringatan `beforeunload` dan pindah tab, serta proteksi draf lokal saat simpan gagal atau terjadi `409 VERSION_CONFLICT`.
+  - `AC-02` & `AC-10`: Seluruh query dan mutasi di-scope ke `workspace_id`, isolasi lintas tenant mengembalikan `404`, dan peran `viewer` ditolak `403` pada semua endpoint mutasi.
+- **Files changed / created:**
+  - Backend:
+    - Migration: `backend/database/migrations/2026_12_16_000002_create_production_tables.go`, `backend/database/migrations/migrations.go`.
+    - Models: `backend/models/idea.go`, `backend/models/content.go`, `backend/models/script.go`, `backend/models/activity.go`.
+    - Actions & helpers: `backend/actions/production.go`, `backend/support/api/api.go`.
+    - Handlers & routes: `backend/handlers/ideas/ideas.go`, `backend/handlers/idearestores/idearestores.go`, `backend/handlers/ideaconversions/ideaconversions.go`, `backend/handlers/contents/contents.go`, `backend/handlers/contenttransitions/contenttransitions.go`, `backend/handlers/contentrestores/contentrestores.go`, `backend/handlers/contentreopens/contentreopens.go`, `backend/handlers/scripts/scripts.go`, `backend/handlers/checklists/checklists.go`, `backend/handlers/activities/activities.go`, `backend/handlers/overview/overview.go`, `backend/routes/api.go`.
+    - Feature tests: `backend/tests/feature/production_test.go`.
+  - Frontend:
+    - API & helpers: `frontend/lib/api/types.ts`, `frontend/lib/api/client.ts`, `frontend/lib/api/server.ts`, `frontend/lib/production-meta.ts`.
+    - UI primitives & layout: `frontend/components/ui/textarea.tsx`, `frontend/components/ui/dialog.tsx`, `frontend/components/layout/workspace-shell.tsx`.
+    - Pages & features: `frontend/app/app/[workspaceId]/overview/page.tsx`, `frontend/features/ideas/ideas-workspace.tsx`, `frontend/app/app/[workspaceId]/ideas/page.tsx`, `frontend/features/content/production-board.tsx`, `frontend/app/app/[workspaceId]/content/page.tsx`, `frontend/features/content/script-editor.tsx`, `frontend/features/content/content-detail.tsx`, `frontend/app/app/[workspaceId]/content/[contentId]/page.tsx`.
+  - Docs: `README.md`, `PROGRESS.md`.
+- **Commands executed and actual results:**
+  - Sama seperti Phase 0 dan Phase 1, `run_command` di lingkungan agent masih gagal sebelum berjalan karena error `Shell Injection Detected` dari karakter backtick pada path profil Windows `C:\Users\PC`\`. Seluruh perintah verifikasi backend (`gofmt`, `go vet`, `go run . migrate`, `go test -v ./...`, `go build ./...`) dan frontend (`npm run lint`, `npm run typecheck`, `npm run build`) serta pengujian browser **belum dijalankan oleh agent**. Status ditandai **Partial — Menunggu verifikasi lokal**.
+- **UI verification / viewport evidence:** Belum diambil screenshot dari browser aktif; wajib diverifikasi lokal pada `360px`, `768px`, dan `1440px` termasuk tidak ada horizontal page scroll (hanya scroll horizontal di dalam area kolom board).
+- **Known blockers / assumptions:**
+  - **Blocker eksekusi agent:** Karakter backtick pada `C:\Users\PC`` memblokir `run_command`.
+  - **Normalisasi tag:** Tag disimpan dalam huruf kecil dan unik per ide/konten agar pencarian `?tag=` konsisten case-insensitive di PostgreSQL `JSONB`.
+  - **Tahap `completed`:** Sesuai PRD, konten tidak bisa dipindahkan langsung ke `completed` dari board; tahap ini akan diturunkan otomatis saat modul publikasi manual di Phase 3 hadir, sedangkan aksi `reopen` (`completed -> ready`) sudah siap di backend & UI.
+- **Next task / suggested commit:**
+  - Jalankan verifikasi lokal Phase 0–2 (`go run . migrate`, `go test -v ./...`, `go vet ./...`, `go build ./...`, `npm run lint`, `npm run typecheck`, `npm run build`, dan uji alur browser: buat ide → ubah jadi konten → pindah tahap di board → tambah checklist → tulis & simpan naskah + scene → cek reload & peringatan draf belum disimpan). Setelah gate lulus, lanjut ke **Phase 3 — Calendar & Manual Publication**.
+  - Suggested commit (commit hanya jika diminta): `feat: implement idea and production workflow`
+
+## 2026-12-16 — Phase 3 (Calendar & Manual Publication) — Partial (menunggu verifikasi lokal)
+- **Date / phase / task:** 2026-12-16 · Phase 3 — Calendar & Manual Publication (migrasi tabel `publications` dengan check constraints; model & domain actions transaksional untuk penjadwalan lintas platform, konfirmasi terbit manual, penurunan otomatis tahap `ready` ↔ `completed`, pembatalan, koreksi metadata teraudit; endpoint Kalender berbatas rentang & zona waktu; Overview dengan jadwal mendatang & hitungan nyata; feature tests `AC-06` & `AC-07`; tab Publikasi di Detail Konten dan halaman Kalender Bulan/Minggu/Daftar di Next.js).
+- **Scope and acceptance IDs:**
+  - `AC-06`: Konten berstatus `ready` dapat dijadwalkan ke beberapa platform secara terpisah (TikTok, YouTube Shorts, Instagram Reels); reschedule satu platform tidak mengubah platform lain; jadwal yang telah lewat tetap berstatus `scheduled` dengan indikator `is_overdue: true` (tidak pernah ditandai terbit otomatis); kalender mendukung Bulan/Minggu/Daftar, filter platform & status, batas rentang maks 93 hari, dan label zona waktu workspace.
+  - `AC-07`: Publikasi manual menyimpan tautan aktual (`http`/`https`) dan waktu terbit tidak di masa depan tanpa panggilan API platform eksternal; mendukung publikasi langsung tanpa jadwal awal; tahap `completed` otomatis diturunkan backend saat seluruh publikasi aktif (non-canceled) telah `published` dan minimal satu `published`, serta terbuka kembali ke `ready` saat publikasi baru ditambahkan; catatan terbit tidak dapat diedit langsung atau dihapus, hanya koreksi metadata teraudit dengan alasan wajib.
+  - `AC-02` & `AC-10`: Isolasi lintas tenant (`404`), otorisasi peran `viewer` (`403`), serta Overview menampilkan angka `scheduled`, `published`, dan `upcoming_publications` nyata dari PostgreSQL.
+- **Files changed / created:**
+  - Backend:
+    - Migration: `backend/database/migrations/2026_12_16_000003_create_publications_table.go`, `backend/database/migrations/migrations.go`.
+    - Model & actions: `backend/models/publication.go`, `backend/actions/publications.go`.
+    - Handlers & routes: `backend/handlers/publications/publications.go`, `backend/handlers/publicationschedules/publicationschedules.go`, `backend/handlers/publicationpublishes/publicationpublishes.go`, `backend/handlers/publicationcancels/publicationcancels.go`, `backend/handlers/publicationcorrections/publicationcorrections.go`, `backend/handlers/calendar/calendar.go`, `backend/handlers/overview/overview.go`, `backend/routes/api.go`.
+    - Feature tests: `backend/tests/feature/calendar_publication_test.go`.
+  - Frontend:
+    - API & timezone utilities: `frontend/lib/api/types.ts`, `frontend/lib/api/client.ts`, `frontend/lib/api/server.ts`, `frontend/lib/production-meta.ts`.
+    - Shell & overview: `frontend/components/layout/workspace-shell.tsx`, `frontend/app/app/[workspaceId]/overview/page.tsx`.
+    - Publishing tab & Calendar: `frontend/features/content/publishing-panel.tsx`, `frontend/features/content/content-detail.tsx`, `frontend/app/app/[workspaceId]/content/[contentId]/page.tsx`, `frontend/features/calendar/calendar-workspace.tsx`, `frontend/app/app/[workspaceId]/calendar/page.tsx`.
+  - Docs: `README.md`, `PROGRESS.md`.
+- **Commands executed and actual results:**
+  - Sama seperti Phase 0–2, `run_command` di lingkungan agent masih gagal sebelum eksekusi karena error `Shell Injection Detected` dari karakter backtick pada `C:\Users\PC`\`. Seluruh perintah verifikasi (`gofmt`, `go vet`, `go run . migrate`, `go test -v ./...`, `go build ./...`, `npm run lint`, `npm run typecheck`, `npm run build`) dan uji browser **belum dijalankan oleh agent**. Status ditandai **Partial — Menunggu verifikasi lokal**.
+- **UI verification / viewport evidence:** Belum diambil screenshot dari browser aktif; wajib diverifikasi lokal pada `360px` (fallback agenda seluler kalender), `768px`, dan `1440px` (grid 7 kolom kalender) tanpa horizontal page scroll.
+- **Known blockers / assumptions:**
+  - **Blocker eksekusi agent:** Karakter backtick pada `C:\Users\PC`` memblokir `run_command`.
+  - **Konversi zona waktu di frontend:** Input `<input type="datetime-local">` diinterpretasikan dalam zona waktu workspace (`workspace.timezone`, termasuk DST) melalui penyesuaian fixed-point `Intl.DateTimeFormat` lalu dikirim sebagai UTC RFC 3339 ke backend.
+- **Next task / suggested commit:**
+  - Jalankan verifikasi lokal Phase 0–3 (`go run . migrate`, `go test -v ./...`, `go vet ./...`, `go build ./...`, `npm run lint`, `npm run typecheck`, `npm run build`, dan uji browser: jadwal 2 platform → reschedule 1 → konfirmasi terbit manual → cek tahap otomatis `completed` → cek koreksi metadata teraudit & Kalender). Setelah siap, lanjut ke **Phase 4 — Media Privat & Analitik Manual (`AC-08`, `AC-09`, `AC-10`)**.
+  - Suggested commit (commit hanya jika diminta): `feat: add publication calendar`
+
+## 2026-12-16 — Phase 4 (Private Media & Manual Analytics) — Partial (menunggu verifikasi lokal)
+- **Date / phase / task:** 2026-12-16 · Phase 4 — Private Media & Manual Analytics (migrasi `assets`, `content_assets`, `metric_snapshots`; konfigurasi batas file/kuota di `services.go`; private storage adapter + sniffing MIME konten + reservasi kuota transaksional + streaming download/preview byte-range + attach/detach + hapus terkonfirmasi; analitik manual dengan snapshot terbaru tanpa double counting & semantik `null` vs `0`; feature tests `AC-08`, `AC-09`, `AC-10`; halaman Media, tab Aset Media di Detail Konten, dan halaman Analitik Manual di Next.js).
+- **Scope and acceptance IDs:**
+  - `AC-08`: Unggah gambar/audio/video ke penyimpanan privat (`storage/app/private` lokal atau S3 saat dikonfigurasi), validasi MIME dari byte konten (memblokir SVG/HTML/JS/eksekutabel meski ekstensi dipalsukan), batas ukuran per file (`413 PAYLOAD_TOO_LARGE`) & kuota per workspace terkonfigurasi (`413 QUOTA_EXCEEDED` dengan lock baris workspace), kunci objek acak tidak diekspos di JSON, unduhan/pratinjau berizin dengan `X-Content-Type-Options: nosniff` & `Cache-Control: private, no-store`, attach/detach ke konten, konfirmasi hapus saat aset terpasang (`409 ASSET_ATTACHED` → `?force=true`), dan isolasi lintas tenant (`404`).
+  - `AC-09`: Pencatatan snapshot metrik manual (`views`, `likes`, `comments`, `shares`, `watch_time_seconds`) pada publikasi berstatus `published`, menolak waktu observasi masa depan/angka negatif/semua kosong, unik per `(publication_id, source, observed_at)` (`409 DUPLICATE_SNAPSHOT`), membedakan `null` (`—` belum ada data) dari `0`, serta agregasi ringkasan lintas platform hanya dari snapshot terbaru per publikasi tanpa penghitungan ganda kumulatif.
+  - `AC-10`: Overview menampilkan kuota penyimpanan nyata (`used_bytes`/`quota_bytes`) bersama seluruh counter real; tanpa angka sintetis/tiruan; seluruh navigasi workspace (Ringkasan, Ide Konten, Produksi, Kalender, Media, Analitik, Pengaturan) aktif tanpa dead link.
+- **Files changed / created:**
+  - Backend:
+    - Config & migration: `backend/.env.example`, `backend/services/services.go`, `backend/database/migrations/2026_12_16_000004_create_media_and_analytics_tables.go`, `backend/database/migrations/migrations.go`.
+    - Models & actions: `backend/models/asset.go`, `backend/models/analytics.go`, `backend/actions/assets.go`, `backend/actions/analytics.go`.
+    - Handlers & routes: `backend/handlers/assets/assets.go`, `backend/handlers/contentassets/contentassets.go`, `backend/handlers/publicationmetrics/publicationmetrics.go`, `backend/handlers/analytics/analytics.go`, `backend/handlers/overview/overview.go`, `backend/routes/api.go`.
+    - Feature tests: `backend/tests/feature/media_analytics_test.go`.
+  - Frontend:
+    - Proxy & API: `frontend/app/api/v1/[...path]/route.ts`, `frontend/lib/api/types.ts`, `frontend/lib/api/client.ts`, `frontend/lib/api/server.ts`.
+    - Navigation & overview: `frontend/components/layout/workspace-shell.tsx`, `frontend/app/app/[workspaceId]/overview/page.tsx`.
+    - Media & content assets: `frontend/features/media/media-workspace.tsx`, `frontend/app/app/[workspaceId]/media/page.tsx`, `frontend/features/content/assets-panel.tsx`, `frontend/features/content/content-detail.tsx`, `frontend/app/app/[workspaceId]/content/[contentId]/page.tsx`.
+    - Manual analytics: `frontend/features/analytics/analytics-workspace.tsx`, `frontend/app/app/[workspaceId]/analytics/page.tsx`.
+  - Docs: `README.md`, `PROGRESS.md`.
+- **Commands executed and actual results:**
+  - Sama seperti Phase 0–3, `run_command` di lingkungan agent masih terblokir `Shell Injection Detected` dari karakter backtick pada `C:\Users\PC`\`. Perintah migrasi, `go vet`, `go test -v ./...`, `go build ./...`, `npm run lint`, `npm run typecheck`, `npm run build`, dan uji browser **belum dijalankan oleh agent**. Status ditandai **Partial — Menunggu verifikasi lokal**.
+- **UI verification / viewport evidence:** Belum diambil screenshot dari browser aktif; wajib diverifikasi lokal pada `360px`, `768px`, dan `1440px` termasuk pratinjau gambar/audio/video dan tabel analitik tanpa horizontal page scroll.
+- **Known blockers / assumptions:**
+  - **Blocker eksekusi agent:** Karakter backtick pada `C:\Users\PC`` memblokir `run_command`.
+  - **Upload proxy limit:** Pada pengembangan lokal via proxy Next.js (`app/api/v1/[...path]/route.ts`), body upload dialirkan streaming (`duplex: "half"`) dan backend menetapkan `.Limits(web.Limits{Uploads: 105 << 20, Files: 1})` serta `.Timeout(2 * time.Minute)`. Untuk produksi, reverse proxy juga harus mengizinkan body sampai `105 MiB` pada `/api/v1/workspaces/*/assets`.
+- **Next task / suggested commit:**
+  - Jalankan verifikasi lokal penuh Phase 0–4 (`go run . migrate`, `go test -v ./...`, `go vet ./...`, `go build ./...`, `npm run lint`, `npm run typecheck`, `npm run build`, dan uji alur end-to-end di browser dari registrasi sampai upload media & catat analitik manual), lalu masuk ke **Phase 5 — MVP Release Readiness & Hardening**.
+  - Suggested commit (commit hanya jika diminta): `feat: add private media library and manual analytics`
+
+## 2026-12-17 — Phase 5 (MVP Release Readiness & Hardening) — Partial (menunggu verifikasi lokal)
+- **Date / phase / task:** 2026-12-17 · Phase 5 — MVP Release Readiness & Hardening (middleware header keamanan defensif di backend & Next.js, rate limiting upload media `30 req/menit`, halaman error boundary & `404` Bahasa Indonesia, sinkronisasi copy `/features` & `/settings` tanpa teks placeholder fase lama, pengujian fitur end-to-end penuh `AC-01`–`AC-10` + CSRF + isolasi 16 endpoint, pembaruan CI migrasi PostgreSQL bersih & idempoten, serta checklist rilis pilot).
+- **Scope and acceptance IDs:**
+  - `AC-01`–`AC-10`: Pengujian end-to-end terpadu `TestFullMVPLifecycleEndToEnd` memverifikasi perjalanan penuh kreator dari registrasi, timezone, ide + konversi idempoten, checklist, naskah + scene, transisi tahap, unggah/unduh media privat, penjadwalan 2 platform + reschedule + indikator overdue lewat time-travel, publikasi manual + penurunan tahap `completed`, 2 snapshot analitik manual tanpa double counting (`null` vs `0`), angka Overview nyata, isolasi lintas-tenant `404` pada 16 endpoint, penolakan CSRF lintas-situs (`403 CSRF_TOKEN_MISMATCH`), hingga logout.
+  - `AC-11`: Halaman `not-found.tsx` dan error boundary (`app/error.tsx`, `app/app/[workspaceId]/error.tsx`) tersedia dengan aksi pemulihan jelas dalam Bahasa Indonesia; header keamanan (`X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy` / `Cross-Origin-Resource-Policy`) terpasang di backend & frontend.
+  - `AC-12`: Copy `/features` dan `/settings` disinkronkan jujur dengan 6 modul MVP yang benar-benar ada (tanpa teks placeholder "tersedia pada Phase 4" atau klaim fitur P1/P2 yang belum aktif); checklist rilis & validasi pilot tersedia di `docs/release-checklist.md`.
+- **Files changed / created:**
+  - Backend:
+    - Security & rate limit: `backend/middleware/security.go`, `backend/bootstrap/app.go`, `backend/support/api/api.go`, `backend/routes/api.go`.
+    - End-to-end tests: `backend/tests/feature/e2e_mvp_flow_test.go`.
+  - Frontend:
+    - Security headers: `frontend/next.config.ts`.
+    - Error & 404 UX: `frontend/app/error.tsx`, `frontend/app/not-found.tsx`, `frontend/app/app/[workspaceId]/error.tsx`.
+    - Copy sync: `frontend/app/features/page.tsx`, `frontend/features/settings/settings-forms.tsx`.
+  - CI & Docs:
+    - `.github/workflows/ci.yml`, `docs/release-checklist.md`, `README.md`, `PROGRESS.md`.
+- **Commands executed and actual results:**
+  - Sama seperti Phase 0–4, `run_command` di lingkungan agent masih gagal sebelum eksekusi karena error `Shell Injection Detected` dari karakter backtick pada path profil Windows `C:\Users\PC`\`. Seluruh perintah verifikasi backend (`gofmt -l .`, `go vet ./...`, `go run . migrate`, `go test -race -v ./...`, `go build ./...`), frontend (`npm run lint`, `npm run typecheck`, `npm run build`), dan uji browser aktual **belum dijalankan oleh agent**. Seluruh checkbox gate di `ROADMAP.md` sengaja tetap dibiarkan tidak tercentang sampai hasil verifikasi lokal benar-benar lulus.
+- **UI verification / viewport evidence:** Belum diambil screenshot dari browser aktif; wajib diverifikasi lokal pada `360px`, `768px`, dan `1440px` menggunakan panduan di `docs/release-checklist.md`.
+- **Known blockers / assumptions:**
+  - **Blocker eksekusi agent:** Karakter backtick pada `C:\Users\PC`` memblokir `run_command`.
+  - **Batasan MVP yang disengaja:** Tidak ada auto-post API eksternal, tidak ada scraping/analitik otomatis, dan fitur P1/P2 (reset password email, kolaborasi multi-anggota aktif, AI opsional, ekspor lanjutan) belum diaktifkan.
+  - **Prasyarat produksi sebelum pilot publik:** Konfigurasi HTTPS + `SESSION_SECURE_COOKIE=true`, `FILESYSTEM_DISK=s3` privat (atau storage persisten terbackup), batas upload reverse proxy `105 MiB` pada `/api/v1/workspaces/*/assets`, backup/restore PostgreSQL, serta peninjauan final halaman `/privacy` dan `/terms`.
+- **Next task / suggested commit:**
+  - Jalankan seluruh perintah verifikasi lokal (backend + frontend + browser `360px`/`768px`/`1440px`) sesuai `README.md` dan `docs/release-checklist.md`. Jika ada error kompilasi, test, lint, atau visual, kirimkan outputnya untuk segera diperbaiki; jika seluruh gate lulus, tandai checkbox di `ROADMAP.md` dan mulai pilot 3–5 kreator.
+  - Suggested commit (commit hanya jika diminta): `test: harden mvp flows`
+
+## 2026-12-17 — Redesign Dashboard, Collapsible Sidebar & Audit 3 Next.js Dev Issues — Partial (menunggu verifikasi lokal)
+- **Date / phase / task:** 2026-12-17 · Redesign UI SaaS dashboard autentikasi & sidebar CreatorFlow (referensi kepadatan & hierarki Linear/Notion/Buffer dengan identitas CreatorFlow `#087AB7` / `#D6F65B` / `#FAFAFA` / `#141719` / `#E5E7EB` + Geist Sans + ikon Lucide), pengayaan endpoint `GET /api/v1/workspaces/{w}/overview` secara backward-compatible tanpa ubah skema DB, deep link Studio Naskah (`?stage=scripting&view=list`, `?tab=script`), serta inspeksi akar masalah 3 Next.js dev issues.
+- **Scope and acceptance IDs:** `AC-10` (seluruh KPI, pipeline, onboarding 5 langkah, agenda hari ini, konten terbaru, aktivitas, dan penyimpanan media diturunkan dari data PostgreSQL nyata tanpa metrik/tren palsu), `AC-11` (navigasi keyboard `Ctrl+K`, panah/Enter/Escape, fokus terlihat, hierarki heading tunggal `h1`, responsif mobile/tablet/desktop), `AC-12` (kontrak API & tes fitur tetap utuh dan teruji).
+- **Analisis 3 Next.js Development Issues (dibaca langsung dari `frontend/.next/dev/logs/next-development.log`):**
+  1. **Issue #1 (`00:00:30.422` — `<WorkspaceShell>`):** Hydration mismatch karena atribut `bis_skin_checked="1"` disuntikkan ke elemen `<div>` sebelum React 19 melakukan hidrasi.
+  2. **Issue #2 (`00:00:30.423` — `<MediaWorkspace>`):** Hydration mismatch karena atribut `bis_skin_checked="1"` disuntikkan ke elemen `<div>` pada boundary halaman Media.
+  3. **Issue #3 (`00:00:30.424` — `<RootLayout>`):** Hydration mismatch pada `<body>` (`__processed_48be9cfb-...="true"`, `bis_register="..."`) dan `<MetadataWrapper>` (`bis_skin_checked="1"`).
+  - **Akar masalah aktual:** Ekstensi Chrome yang aktif di browser pengguna (`extensionId: "eppiocemhmnlbhjplcgkofciiegomcon"`, Urban VPN Proxy / ekstensi anti-tracker sejenis) memodifikasi DOM `<body>` dan semua `<div>` di antara SSR HTML dan hidrasi React 19; karena Next.js 16 menghidrasi 3 boundary `<Suspense>` secara terpisah (`RootLayout`, `WorkspaceLayout`, dan page), muncul tepat 3 error hidrasi.
+  - **Perbaikan di kode:** Menambahkan `suppressHydrationWarning` secara terarah hanya pada `<html>` dan `<body>` di `frontend/app/layout.tsx` (standar resmi Next.js untuk mutasi ekstensi pada root document), memisahkan `idPrefix` SVG pada `BrandLogo` agar tidak ada duplikasi ID, memakai `useSyncExternalStore` untuk pembacaan `localStorage` (sidebar collapse & dismiss onboarding) sehingga 100% bebas hydration mismatch, dan menghitung sapaan/tanggal zona waktu workspace secara deterministik di Server Component. Untuk menghilangkan 2 warning `bis_skin_checked` dari ekstensi pada `<div>`, nonaktifkan ekstensi `eppiocemhmnlbhjplcgkofciiegomcon` pada `localhost` atau uji di profil Chrome Incognito.
+- **Files changed / created:**
+  - Backend:
+    - `backend/handlers/overview/overview.go` (penambahan field backward-compatible: `counts.total_ideas`, `counts.scripts_count`, `pipeline`, `onboarding` 5 langkah, `recent_contents`, `storage.assets_count`, limit `upcoming_publications` 12).
+    - `backend/tests/feature/overview_dashboard_test.go` (feature test baru untuk workspace kosong, progres 5 langkah onboarding, pipeline, konten terbaru, aset, dan isolasi lintas tenant `404`).
+  - Frontend:
+    - Tokens, root layout & types: `frontend/app/globals.css`, `frontend/app/layout.tsx`, `frontend/lib/api/types.ts`, `frontend/lib/production-meta.ts`.
+    - Icons & shell: `frontend/components/ui/icons.tsx` (set ikon Lucide SVG konsisten `strokeWidth={1.75}` tanpa menambah dependensi baru/mengubah lockfile), `frontend/components/layout/workspace-actions-context.tsx`, `frontend/components/layout/workspace-menus.tsx`, `frontend/components/layout/quick-create-dialog.tsx`, `frontend/components/layout/global-search-dialog.tsx`, `frontend/components/layout/workspace-shell.tsx`, `frontend/app/app/[workspaceId]/layout.tsx`.
+    - Overview dashboard: `frontend/features/overview/dashboard-greeting.tsx`, `frontend/features/overview/onboarding-banner.tsx`, `frontend/features/overview/kpi-cards.tsx`, `frontend/features/overview/agenda-and-pipeline.tsx`, `frontend/features/overview/recent-contents-table.tsx`, `frontend/features/overview/activity-and-storage.tsx`, `frontend/features/overview/overview-skeleton.tsx`, `frontend/app/app/[workspaceId]/overview/page.tsx`.
+    - Deep links & anchors: `frontend/app/app/[workspaceId]/content/page.tsx`, `frontend/features/content/production-board.tsx`, `frontend/app/app/[workspaceId]/content/[contentId]/page.tsx`, `frontend/features/content/content-detail.tsx`, `frontend/features/settings/settings-forms.tsx`.
+  - Docs: `DESIGN.md`, `PROGRESS.md`.
+- **Commands executed and actual results:**
+  - `run_command` masih terblokir harness karena karakter backtick pada path profil Windows `C:\Users\PC`\ (`failed to build host shell injection: failed to format agentapi script: Shell Injection Detected.`).
+  - Inspeksi browser via subagent Chrome DevTools tidak dapat terhubung karena Chrome remote debugging tidak aktif (`ENOENT: C:\Users\PC`\AppData\Local\Google\Chrome\User Data\DevToolsActivePort`).
+  - Karena keterbatasan tooling tersebut, `npm run lint`, `npm run typecheck`, `npm run build`, `go vet ./...`, `go test ./...`, serta verifikasi visual runtime pada workspace kosong & berisi **belum dapat dieksekusi langsung oleh agent** dan status ditandai **Partial — Menunggu verifikasi lokal**.
+- **UI verification / viewport evidence:** Belum dapat mengambil screenshot langsung dari browser agent karena koneksi DevTools terputus; seluruh layout dibuat responsif (`360px`, `768px`, `1024px`, `1440px`) dan wajib dicek langsung pada browser lokal (Incognito/tanpa ekstensi `bis_skin_checked`).
+- **Known blockers / assumptions:**
+  - **Blocker tooling agent:** Karakter backtick di `C:\Users\PC`` memblokir `run_command`; Chrome remote debugging belum aktif untuk `browser` subagent.
+  - **Kompatibilitas sebelum restart backend:** `overview/page.tsx` menyediakan fallback aman jika binary Go backend yang sedang berjalan belum di-restart, namun restart `go run . serve` direkomendasikan agar seluruh agregasi `pipeline`, `onboarding` (termasuk `has_script` langsung dari tabel `scripts`), dan `recent_contents` dilayani langsung dalam 1 respons `/overview`.
+  - **Navigasi jujur tanpa dead routes:** Sesuai spesifikasi, item yang belum memiliki modul backend di MVP (`Referensi`, `Kanal Publikasi`, `Bantuan`) tidak ditampilkan sebagai tautan mati; `Studio Naskah` terhubung langsung ke alur naskah nyata (`/content?stage=scripting&view=list` dan `?tab=script` di detail konten).
+- **Next task / suggested commit:**
+  - Jalankan verifikasi lokal backend (`gofmt`, `go vet`, `go test ./...`, restart `go run . serve`) dan frontend (`npm run lint`, `npm run typecheck`, `npm run build`), lalu verifikasi dashboard di browser pada workspace kosong dan workspace berisi konten (cek juga 0 issues Next.js di Incognito).
+  - Suggested commit (commit hanya jika diminta): `feat: redesign workspace sidebar and overview dashboard`
+
+## 2026-12-17 — Visual & UX Refinement Dashboard & Shell (Creative Workspace Polish) — Partial (menunggu verifikasi lokal & browser)
+- **Date / phase / task:** 2026-12-17 · Penyederhanaan & pemolesan komposisi visual dashboard dan shell aplikasi menuju rasa creative workspace (referensi Linear, Buffer, Notion, Framer) tanpa menambah kompleksitas yang tidak perlu.
+- **Scope and acceptance IDs:** `AC-10`, `AC-11`, `AC-12` — seluruh data tetap 100% real dari API Laravel Go, tanpa perubahan skema DB atau modul backend yang tidak terkait.
+- **Perbaikan utama yang diterapkan:**
+  - **Shell & Sidebar (`workspace-shell.tsx`, `workspace-menus.tsx`, `global-search-dialog.tsx`):**
+    - Menghapus input pencarian ganda dari sidebar (kini hanya satu pencarian global `Ctrl+K` di header).
+    - Menghapus tombol collapse sidebar ganda dari header sidebar (kini hanya satu toggle sidebar di header utama).
+    - Menghapus tampilan zona waktu dari workspace switcher sidebar (kini hanya monogram, nama workspace, dan peran).
+    - Menyeragamkan seluruh label navigasi ke Bahasa Indonesia (`Workspace`, `Alat Kreator`, `Wawasan`, `Preferensi`) dengan label `14px`, ikon Lucide konsisten `18px`, dan indikator aktif kiri `#087AB7`.
+  - **Komposisi Dashboard & Tipografi (`overview/page.tsx`, `dashboard-greeting.tsx`, `onboarding-banner.tsx`, `kpi-cards.tsx`, `agenda-and-pipeline.tsx`, `recent-contents-table.tsx`, `activity-and-storage.tsx`, `overview-skeleton.tsx`):**
+    - Tipografi dipertegas: heading halaman `28–30px` semibold (dengan kapitalisasi nama depan yang rapi), heading bagian `15–16px` semibold, body & sidebar `14px`, teks sekunder `13px`, copy Bahasa Indonesia ringkas tanpa penjelasan teknis implementasi.
+    - Sapaan utama disederhanakan dengan **satu aksi primer** (`+ Buat konten`).
+    - Grid 5 kartu onboarding dihapus dan diganti dengan **panel welcome & onboarding ringkas yang bisa dilipat**: banner `#087AB7` dengan aksen lime `#D6F65B`, ilustrasi SVG geometris kreatif (ide → naskah → frame video vertikal), progress + langkah aktif berikutnya, serta drawer checklist 5 langkah yang tersembunyi default dan hilang otomatis saat selesai (`5/5`) atau disembunyikan.
+    - Jadwal Publikasi kini dilengkapi **strip tanggal mingguan interaktif 7 hari (`Sen–Min`)** yang terhubung langsung ke endpoint nyata `GET /api/v1/workspaces/{w}/calendar` (klik hari untuk filter, panah minggu lalu/depan untuk navigasi, indikator titik jadwal/terbit/terlambat) dalam grid **60/40 (`items-start`)** bersama Pipeline Produksi ringkas tanpa card-in-card.
+    - Menghapus seluruh tinggi kosong buatan (`h-full` stretching), kotak dashed bersarang (`card-in-card`), dan divider berlebihan sehingga tinggi tiap komponen mengikuti isi nyata.
+- **Analisis 1 Next.js Development Issue yang tersisa (`frontend/.next/dev/logs/next-development.log` baris 30–31):**
+  - Setelah `suppressHydrationWarning` dipasang di `<html>` dan `<body>`, error turun dari 3 menjadi **1 issue** pada `<OverviewContent>`.
+  - Log stack trace penuh baris 30–31 mengonfirmasi 100% diff hanya berasal dari atribut `- bis_skin_checked="1"` pada elemen `<div>` yang disuntikkan ekstensi Chrome `eppiocemhmnlbhjplcgkofciiegomcon` (Urban VPN Proxy / ekstensi sejenis) antara SSR streaming `<Suspense>` dan hidrasi React 19 — tidak ada mismatch kode aplikasi (tanggal, state, atau DOM) sama sekali. Tidak disembunyikan lewat hack dev-indicator; solusi bersihnya adalah menonaktifkan ekstensi tersebut untuk `localhost` atau menguji di Chrome Incognito.
+- **Files changed:**
+  - `frontend/components/ui/icons.tsx` (tambah `ChevronLeftIcon`), `frontend/components/layout/workspace-menus.tsx`, `frontend/components/layout/workspace-shell.tsx`, `frontend/components/layout/global-search-dialog.tsx`, `frontend/components/layout/quick-create-dialog.tsx`
+  - `frontend/features/overview/dashboard-greeting.tsx`, `frontend/features/overview/onboarding-banner.tsx`, `frontend/features/overview/kpi-cards.tsx`, `frontend/features/overview/agenda-and-pipeline.tsx`, `frontend/features/overview/recent-contents-table.tsx`, `frontend/features/overview/activity-and-storage.tsx`, `frontend/features/overview/overview-skeleton.tsx`
+  - `frontend/app/app/[workspaceId]/overview/page.tsx`
+  - `DESIGN.md`, `PROGRESS.md`
+- **Commands executed and actual results:**
+  - Log live dev server Next.js (`frontend/.next/dev/logs/next-development.log` baris 32–41) mencatat seluruh perubahan **terkompilasi bersih** (`✓ Compiled in 33ms–325ms`, 0 compile error).
+  - `run_command` masih terblokir error harness `Shell Injection Detected` dari backtick di `C:\Users\PC`\`, dan subagent browser gagal terhubung ke Chrome DevTools (`ENOENT ... DevToolsActivePort`), sehingga `npm run lint`, `npm run typecheck`, `npm run build`, `go test ./...`, serta capture screenshot desktop/tablet/mobile **belum dapat dijalankan dari agent** dan status tetap ditandai **Partial — Menunggu verifikasi lokal**.
+- **UI verification / viewport evidence:** Belum dapat mengambil screenshot otomatis karena Chrome remote debugging belum aktif (`chrome://inspect/#remote-debugging`); silakan aktifkan remote debugging bila ingin agent mengambil & memeriksa screenshot langsung, atau verifikasi manual di `1440px`, `768px`, dan `360px` pada workspace kosong & berisi.
+- **Next task / suggested commit:**
+  - Jalankan verifikasi lokal (`npm run lint`, `npm run typecheck`, `npm run build`, `go test ./...`) dan uji visual di browser (desktop/tablet/mobile, workspace kosong & berisi, serta cek 0 issues Next.js di Incognito).
+  - Suggested commit (commit hanya jika diminta): `refactor: refine workspace shell and creative dashboard layout`
+
+## 2026-12-17 — Final Targeted UI/UX Polish Dashboard & Shell — Partial (menunggu verifikasi lokal & browser)
+- **Date / phase / task:** 2026-12-17 · Pemolesan akhir terarah pada dashboard & shell CreatorFlow tanpa merombak ulang arah visual, struktur navigasi, atau kontrak backend.
+- **Scope and acceptance IDs:** `AC-10`, `AC-11`, `AC-12` — peningkatan proporsi visual, akurasi angka `0%`, deep-link filter KPI nyata, pemadatan `Alur produksi`, penghapusan bar progres kosong, serta penyempurnaan copy Bahasa Indonesia.
+- **Perubahan terarah yang diterapkan:**
+  1. **Ilustrasi welcome banner (`onboarding-banner.tsx`):** Diperbesar ~30% (`306×138px` pada `md`, `336×152px` pada `xl`, `viewBox="0 0 336 152"`) dengan komposisi vektor bersih alur **Ide → Naskah → Video 9:16** plus panah alur halus.
+  2. **Progres onboarding tepat `0%` (`onboarding-banner.tsx`):** Menghapus batas minimum buatan `Math.max(progressPct, 4)`; kini menampilkan tepat `0%` tanpa bar lime semu saat `0/5` selesai, tetap dapat dilipat, disembunyikan, dan digerakkan data backend nyata.
+  3. **Kartu KPI dapat diklik ke halaman & filter status nyata (`kpi-cards.tsx`, `ideas/page.tsx`, `ideas-workspace.tsx`, `calendar/page.tsx`, `calendar-workspace.tsx`):**
+     - `Ide tersimpan` → `/ideas?status=active`
+     - `Dalam produksi` → `/content`
+     - `Terjadwal` → `/calendar?status=scheduled`
+     - `Terbit` → `/calendar?status=published`
+  4. **Pemadatan `Alur produksi` & keseimbangan vertikal (`agenda-and-pipeline.tsx`, `activity-and-storage.tsx`, `overview-skeleton.tsx`):** 6 tahap ditampilkan dalam grid 2 kolom × 3 baris ringkas agar selaras tinggi dengan `Jadwal Publikasi`; bar distribusi tahap dan bar kuota penyimpanan tidak lagi ditampilkan saat belum ada data (`pipeline.total === 0` / `storage.used_bytes === 0`).
+  5. **Penyempurnaan copy Bahasa Indonesia (`kpi-cards.tsx`, `agenda-and-pipeline.tsx`, `workspace-shell.tsx`, `global-search-dialog.tsx`):** `Total Ide` → `Ide tersimpan`, `Produksi Aktif` → `Dalam produksi`, `Pipeline Produksi` → `Alur produksi`, `Alat Kreator` → `Studio`, `Wawasan` → `Performa`.
+- **Analisis 2 Next.js Development Issues (`frontend/.next/dev/logs/next-development.log` baris 45–48):**
+  - Pada muat ulang penuh (`00:36:41`), muncul tepat **2 error hidrasi** pada boundary `<WorkspaceShell>` (`00:36:41.162`) dan `<OverviewContent>` (`00:36:41.175`); `<RootLayout>` sudah bersih (0 error).
+  - 100% baris diff pada kedua stack trace tersebut adalah atribut `- bis_skin_checked="1"` pada elemen `<div>` yang disuntikkan ekstensi Chrome `eppiocemhmnlbhjplcgkofciiegomcon` (Urban VPN Proxy / anti-tracker sejenis) sebelum React 19 menghidrasi `<Suspense>`. Tidak ada mismatch kode aplikasi dan indikator dev tidak disembunyikan; uji di Chrome Incognito atau nonaktifkan ekstensi pada `localhost` untuk memastikan `0 Issues`.
+- **Files changed:**
+  - `frontend/features/overview/onboarding-banner.tsx`, `frontend/features/overview/kpi-cards.tsx`, `frontend/features/overview/agenda-and-pipeline.tsx`, `frontend/features/overview/activity-and-storage.tsx`, `frontend/features/overview/overview-skeleton.tsx`
+  - `frontend/app/app/[workspaceId]/ideas/page.tsx`, `frontend/features/ideas/ideas-workspace.tsx`, `frontend/app/app/[workspaceId]/calendar/page.tsx`, `frontend/features/calendar/calendar-workspace.tsx`
+  - `frontend/components/layout/workspace-shell.tsx`, `frontend/components/layout/global-search-dialog.tsx`
+  - `DESIGN.md`, `PROGRESS.md`
+- **Commands executed and actual results:**
+  - Log live Next.js (`frontend/.next/dev/logs/next-development.log` baris 50–59) mengonfirmasi seluruh perubahan terkompilasi bersih (`✓ Compiled in 30ms–298ms`, 0 error).
+  - `run_command` masih terblokir error harness `Shell Injection Detected` (karakter backtick di `C:\Users\PC`\`), dan subagent browser gagal terhubung karena Chrome remote debugging tidak aktif (`ENOENT: ... DevToolsActivePort`). Verifikasi `npm run lint`, `npm run typecheck`, `npm run build`, `go test ./...`, dan capture screenshot browser belum dapat dieksekusi langsung oleh agent.
+- **Next task / suggested commit:**
+  - Jalankan verifikasi lokal (`npm run lint`, `npm run typecheck`, `npm run build`, `go test -v ./tests/feature -run TestOverviewDashboard`) dan cek tampilan kosong + terisi di browser (atau aktifkan `chrome://inspect/#remote-debugging` agar agent dapat mengambil screenshot langsung).
+  - Suggested commit (commit hanya jika diminta): `polish: refine dashboard onboarding, kpi filters, and compact pipeline`
+
+## 2026-12-17 — Redesign & Peningkatan Modul Kotak Ide (Idea Inbox & Discovery) — Partial (menunggu migrasi DB & verifikasi lokal/browser)
+- **Date / phase / task:** 2026-12-17 · Redesain menyeluruh modul **Kotak Ide (`/app/[workspaceId]/ideas`)** lengkap dengan fitur eksplorasi ide terkurasi evergreen berbasis backend Laravel Go, filter & sorting baru, mode Grid/List persisten per pengguna, panel drawer detail/edit sisi kanan, hapus permanen aman, serta transfer metadata & hook otomatis ke produksi.
+- **Scope and acceptance IDs:** `AC-02`, `AC-03`, `AC-10`, `AC-11`, `AC-12` — mempertahankan dashboard, sidebar, header global, autentikasi, isolasi tenant, dan seluruh kontrak API sebelumnya tanpa menambah dependensi npm atau Go baru.
+- **Perubahan backend Laravel Go:**
+  - **Migrasi skema (`backend/database/migrations/2026_12_17_000005_enrich_ideas_table.go`, `migrations.go`):** Penambahan kolom forward-only pada tabel `ideas` (`hook`, `category` default `'umum'`, `platform` default `'tiktok'`, `priority` default `'medium'`, `estimated_duration`, `source_key`), indeks scoped per workspace, dan constraint check (`platform` mencakup `tiktok`, `youtube_shorts`, `instagram_reels`, `youtube`; `priority` mencakup `low`, `medium`, `high`).
+  - **Engine rekomendasi terkurasi evergreen (`backend/actions/idea_recommendations.go`, `backend/handlers/idearecommendations/idearecommendations.go`, `backend/routes/api.go`):** Endpoint baru `GET /api/v1/workspaces/{workspace}/ideas/recommendations` dengan katalog 28 ide kreator Indonesia lintas 8 niche, 4 platform, 5 gaya, dan 3 rentang durasi; otomatis menyaring ide yang sudah aktif tersimpan di workspace (berdasarkan `source_key` dan judul ternormalisasi), memberi peringkat berdasarkan filter eksplisit + afinitas kategori/platform/tag workspace, mendukung rotasi `exclude` saat muat ulang, serta melaporkan metadata jujur `source: "curated_evergreen"` dan `ai_enabled: false` (tanpa klaim AI/tren palsu).
+  - **API Kotak Ide & transfer produksi (`backend/models/idea.go`, `backend/handlers/ideas/ideas.go`, `backend/actions/production.go`):**
+    - `GET /ideas` mendukung filter `category`, `platform`, `priority`, sorting (`updated_desc`, `created_desc`, `priority_desc` via `InOrderOf`, `title_asc`), serta pencarian termasuk kolom `hook`.
+    - `POST /ideas` menyimpan seluruh field baru dan mencegah duplikasi simpan rekomendasi dengan `409 DUPLICATE_IDEA`.
+    - `PATCH /ideas/{idea}` mendukung pembaruan seluruh field baru dengan optimistic locking (`version`).
+    - `DELETE /ideas/{idea}?permanent=true` menghapus permanen ide non-konversi (`204 No Content`) dan menolak ide yang sudah masuk produksi (`409 IDEA_CONVERTED`), sementara `DELETE /ideas/{idea}` tanpa query tetap melakukan soft-archive (`200 OK`).
+    - `ConvertIdeaToContent` tetap atomik & idempoten, kini menyalin `platform` ke `contents.platforms` (YouTube & estimasi durasi dicatat rapi di `notes`), serta otomatis mengisi `scripts.hook` awal bila ide memiliki `hook`.
+  - **Feature test baru (`backend/tests/feature/idea_discovery_test.go`):** Menguji rekomendasi evergreen, pencegahan duplikasi `409 DUPLICATE_IDEA`, filter & sorting, transfer hook ke script, hapus permanen vs `409 IDEA_CONVERTED`, pembatasan Viewer (`403`), dan isolasi outsider (`404`).
+- **Perubahan frontend Next.js:**
+  - **Kontrak & utilitas (`frontend/lib/api/types.ts`, `client.ts`, `server.ts`, `frontend/lib/production-meta.ts`, `frontend/components/ui/icons.tsx`, `workspace-shell.tsx`, `global-search-dialog.tsx`):** Penambahan tipe `IdeaPlatform`, `IdeaPriority`, `IdeaCategory`, `IdeaSortOption`, `IdeaRecommendationsData`, klien `getIdeaRecommendations` & `deleteIdeaPermanently`, ikon Lucide konsisten, serta penyesuaian label global search (`Masuk produksi` / `Belum digarap`) dan penghapusan judul ganda shell pada route `/ideas`.
+  - **Modul UI Kotak Ide (`frontend/features/ideas/` & `frontend/app/app/[workspaceId]/ideas/page.tsx`):**
+    - `idea-discovery-panel.tsx`: Panel eksplorasi `#087AB7` + aksen `#D6F65B` berjudul `"Bingung mau bikin konten apa?"`, dapat dilipat/disembunyikan (tersimpan per user+workspace), menampilkan maksimal 3 kartu rekomendasi, pil kategori, tombol `Muat ulang`, simpan langsung ke backend, dan modal pratinjau detail.
+    - `idea-discovery-modal.tsx`: Modal `"Temukan Ide Konten"` lengkap dengan filter niche, 4 platform (`TikTok`, `YouTube Shorts`, `Instagram Reels`, `YouTube`), gaya konten, estimasi durasi, kata kunci opsional, dan target audiens opsional.
+    - `idea-create-modal.tsx` & `idea-detail-drawer.tsx`: Modal tambah ide lengkap + drawer detail/edit sisi kanan (Slide-over) yang menjaga posisi gulir daftar, menangani `409 VERSION_CONFLICT`, mendukung mode baca Viewer, serta aksi `Mulai produksi` / `Buka di produksi`, `Arsipkan` / `Pulihkan`, dan `Hapus permanen` dengan konfirmasi.
+    - `idea-list-views.tsx` & `ideas-workspace.tsx`: Header halaman ringkas + `Tambah ide`, tab bersih tanpa kartu pembungkus (`Semua`, `Belum digarap`, `Masuk produksi`, `Arsip`), pencarian live ter-debounce 260ms tanpa tombol Terapkan, filter kategori/platform/prioritas/urutan, switcher Grid/List persisten per pengguna (`localStorage` via `useSyncExternalStore`), serta pemisahan jelas antara state loading, workspace kosong, hasil filter kosong, dan error API.
+- **Commands executed and actual results:**
+  - Log live Next.js (`frontend/.next/dev/logs/next-development.log` baris 60–67) mengonfirmasi seluruh file baru dan perubahan frontend **terkompilasi bersih** (`✓ Compiled in 35ms–515ms`, 0 compile error).
+  - Seluruh pemanggilan API Laravel Go (`schema.Alter`, `table.Check`, `InOrderOf`, `OrWhereRaw`, `web.NoContent`, `r.URL.Query`) diverifikasi langsung terhadap dokumentasi paket terpasang `go.laravel.com@v0.3.0`.
+  - **Blocker lingkungan (tetap dilaporkan jujur):** `run_command` masih terblokir error harness `Shell Injection Detected` akibat karakter backtick pada profil Windows `C:\Users\PC`\`, dan subagent browser gagal terhubung ke Chrome (`ENOENT: ... DevToolsActivePort`) karena Chrome remote debugging belum diaktifkan. Karenanya migrasi DB, `go test ./...`, `npm run lint`, `npm run typecheck`, `npm run build`, serta verifikasi visual browser desktop/mobile belum dieksekusi langsung oleh agent.
+- **Known limitations:**
+  - Belum ada penyedia AI atau sumber data tren eksternal yang dikonfigurasi pada MVP; rekomendasi secara eksplisit berjalan dengan katalog terkurasi evergreen berbasis backend dan siap di-extend bila provider resmi diaktifkan pada fase berikutnya.
+  - Tabel `publications` & kalender publikasi masih mendukung 3 platform publikasi video pendek (`tiktok`, `youtube_shorts`, `instagram_reels`); ide bertarget `youtube` tetap bisa ditangkap, difilter, dan saat dikonversi ke produksi menyimpan catatan `Target platform: YouTube` agar tidak hilang.
+  - Perlu menjalankan `go run . migrate` dan restart `go run . serve` pada backend lokal sebelum fitur kolom baru & endpoint `/ideas/recommendations` aktif di server lokal yang sedang berjalan (frontend sudah menangani fallback error dengan aman bila backend belum di-restart).
+- **Next task / suggested commit:**
+  - Jalankan migrasi & verifikasi lokal backend/frontend lewat PowerShell (lihat panduan verifikasi di laporan), lalu uji seluruh alur Kotak Ide pada workspace kosong & terisi di resolusi desktop dan mobile.
+  - Suggested commit (commit hanya jika diminta): `feat: redesign idea inbox with curated discovery and detail drawer`
+
+## 2026-12-17 — Redesign & Peningkatan Modul Produksi Konten (Kanban Studio & Detail Workspace) — Partial (menunggu migrasi DB & verifikasi lokal/browser)
+- **Date / phase / task:** 2026-12-17 · Redesain menyeluruh modul **Produksi Konten (`/app/[workspaceId]/content`)** menjadi studio produksi Kanban & Daftar bergaya Linear/Trello yang ringan, fungsional, dan konsisten dengan sistem desain CreatorFlow.
+- **Scope and acceptance IDs:** `AC-02`, `AC-03`, `AC-04`, `AC-05`, `AC-06`, `AC-07`, `AC-08`, `AC-11`, `AC-12` — mempertahankan dashboard, sidebar, header global, autentikasi, isolasi workspace, aturan publikasi terpisah dari status produksi, serta seluruh kontrak API & test sebelumnya.
+- **Perubahan backend Laravel Go:**
+  - **Migrasi skema (`backend/database/migrations/2026_12_17_000006_enrich_contents_table.go`, `migrations.go`):** Penambahan kolom forward-only pada tabel `contents` (`category` default `'umum'`, `priority` default `'medium'` dengan check `low/medium/high`, `position` default `0` dengan check `>= 0`), plus indeks scoped `(workspace_id, stage, position)`, `(workspace_id, priority)`, dan `(workspace_id, due_at)`.
+  - **Model, ordering & real card metadata (`backend/models/content.go`, `backend/actions/production.go`, `backend/handlers/contents/contents.go`, `contenttransitions.go`, `contentreorders.go`):**
+    - `SelectContentListColumns` & `LoadContentItem` menambahkan subquery terisolasi workspace untuk `assets_count` (aset aktif non-deleted) dan `thumbnail_asset_id` (aset `image/*` aktif terbaru — `nil` bila tidak ada gambar, tanpa thumbnail palsu).
+    - `POST /api/v1/workspaces/{w}/contents/{content}/reorder` untuk menyimpan urutan kartu dalam kolom yang sama secara atomik dengan optimistic lock `version`.
+    - `POST /api/v1/workspaces/{w}/contents/{content}/transition` menerima `position` opsional untuk mempertahankan posisi drop lintas kolom sekaligus tetap menegakkan `CanTransitionStage` (maju bertahap, mundur bebas, `Selesai` tetap diturunkan dari konfirmasi publikasi terbit — bukan pindah manual).
+    - `GET /api/v1/workspaces/{w}/contents` mendukung filter `priority`, `category`, `deadline` (`overdue`, `today`, `upcoming`, `none` berbasis zona waktu workspace) serta sorting (`board`, `updated_desc`, `due_asc`, `priority_desc`, `title_asc`).
+    - `POST /contents` mendukung `category`, `priority`, dan `checklist_items` opsional saat pembuatan; `ConvertIdeaToContent` menyalin `category` & `priority` dari ide ke konten secara atomik.
+  - **Checklist template batch & reorder (`backend/handlers/checklists/checklists.go`, `backend/routes/api.go`):**
+    - `POST /contents/{content}/checklist/batch` menerapkan daftar tugas / template secara atomik tanpa menduplikasi judul yang sudah ada.
+    - `POST /contents/{content}/checklist/reorder` menyimpan urutan tugas checklist (`position 1..N`) secara atomik dengan validasi `rule.UUID` & kepemilikan konten/workspace.
+  - **Feature test baru (`backend/tests/feature/production_studio_test.go`):** Menguji pembuatan konten dengan kategori/prioritas/checklist awal, reorder dalam kolom + `409 VERSION_CONFLICT`, filter prioritas/kategori/deadline & sorting, transisi dengan posisi + penolakan `422 INVALID_TRANSITION` ke `completed`, `thumbnail_asset_id` & `assets_count` nyata dari upload PNG, template checklist anti-duplikat + reorder checklist, transfer kategori/prioritas dari Kotak Ide, serta otorisasi Viewer (`403`) dan Outsider (`404`).
+- **Perubahan frontend Next.js:**
+  - **Kontrak API, template & shell (`frontend/lib/api/types.ts`, `client.ts`, `frontend/lib/production-meta.ts`, `frontend/components/ui/icons.tsx`, `workspace-shell.tsx`):** Menambahkan tipe & klien untuk `reorderContent`, `batchCreateChecklistItems`, `reorderChecklistItems`, 5 template checklist kreator (`Standar Produksi Video` dengan 8 tugas standar, `Animasi Stickman`, `Video Edukasi`, `Konten Faceless`, `Tutorial / Walkthrough`), ikon Lucide konsisten, serta penghapusan judul ganda shell pada route `/content`.
+  - **Kanban Studio, List View, Create Modal & Detail Drawer (`frontend/features/content/` & `frontend/app/app/[workspaceId]/content/page.tsx`):**
+    - `production-board.tsx` & `production-preferences.ts`: Header ringkas (`Produksi Konten` / `Studio Naskah` + toggle `Board`/`Daftar` persisten per user + `+ Konten baru`), toolbar filter borderless dengan live search ter-debounce 260ms (tanpa tombol Cari/Terapkan), filter Platform/Format/Tahap/Prioritas/Tenggat/Arsip/Urutkan, optimistic update dengan rollback penuh saat gagal API, dan kunci permintaan paralel (`busyIds`).
+    - `production-kanban-board.tsx` & `production-card.tsx`: 6 kolom Kanban selalu tampil (`Draft`, `Naskah`, `Produksi`, `Review`, `Siap`, `Selesai`) bahkan saat workspace kosong, scroll horizontal terkunci rapi di dalam board, drag-and-drop lintas tahap & reorder dalam kolom + menu konteks keyboard (`...`), kartu padat menampilkan thumbnail gambar nyata bila ada, platform, kategori/tag, prioritas, tenggat, progres checklist nyata, dan jumlah lampiran.
+    - `production-list-view.tsx`: Tampilan tabel profesional (Judul, Platform, Status, Prioritas, Checklist, Tenggat, Diperbarui, Aksi) dengan navigasi langsung ke detail drawer dan editor naskah.
+    - `content-create-modal.tsx`: Modal terpusat 2 tab (`Buat dari nol` ringan hanya mewajibkan judul + field opsional & pilihan template checklist opsional, dan `Pilih dari Kotak Ide` menggunakan konversi idempoten backend).
+    - `content-detail-drawer.tsx`, `checklist-panel.tsx`, & pembaruan `content-detail.tsx`: Drawer detail sisi kanan lebar (`760px`) dengan 5 tab (`Ringkasan`, `Naskah`, `Checklist`, `Media`, `Publikasi`) yang memakai ulang langsung `ScriptEditor`, `AssetsPanel`, `PublishingPanel`, dan `ChecklistPanel` (tambah, edit inline, centang, drag/tombol reorder, hapus, template opsional) + tombol `Layar penuh` ke `/content/[contentId]`.
+- **Commands executed and actual results:**
+  - Log live Next.js (`frontend/.next/dev/logs/next-development.log` baris 70–73) mengonfirmasi route `/app/[workspaceId]/content` dan seluruh komponen baru **terkompilasi bersih** (`✓ Compiled in 1618ms`, 0 compile error).
+  - Audit statis Go terhadap paket terpasang `go.laravel.com@v0.3.0` dan handler eksisting (`assets.go`, `scripts.go`) mendeteksi dan langsung memperbaiki `uuid.Parse` → `parsed.UnmarshalText` + `rule.UUID` pada `checklists.go`.
+  - **Blocker lingkungan (tetap dilaporkan jujur):** `run_command` masih diblokir error harness `Shell Injection Detected` akibat karakter backtick pada path profil Windows (`C:\Users\PC`\`), dan subagent browser belum dapat terhubung ke Chrome (`ENOENT: ... DevToolsActivePort`) karena Chrome remote debugging belum aktif. Karena itu migrasi DB, `go test ./...`, `npm run lint`, `npm run typecheck`, `npm run build`, dan inspeksi visual browser desktop/mobile belum dapat dijalankan otomatis oleh agent.
+- **Known limitations:**
+  - Jalankan `go run . migrate` dan restart `go run . serve` di backend lokal agar kolom baru (`category`, `priority`, `position`), endpoint `/reorder`, `/checklist/batch`, dan `/checklist/reorder` aktif di server lokal Anda.
+  - Sesuai PRD dan kontrak publikasi MVP, konten tidak dapat diseret langsung ke kolom `Selesai` secara manual — kolom `Selesai` tetap dihitung backend saat publikasi ditandai terbit pada tab **Publikasi** (tanpa klaim auto-post).
+- **Next task / suggested commit:**
+  - Jalankan migrasi & verifikasi lokal backend/frontend lewat Windows PowerShell, lalu uji visual & interaksi drag-and-drop, checklist, naskah, media, dan publikasi di browser pada desktop dan mobile.
+  - Suggested commit (commit hanya jika diminta): `feat: redesign production content studio with kanban ordering and detail drawer`
+
+## 2026-12-17 — Redesign & Peningkatan Modul Kalender Publikasi (Social Scheduling Studio) — Partial (menunggu migrasi DB & verifikasi lokal/browser)
+- **Date / phase / task:** 2026-12-17 · Redesain dan pemolesan menyeluruh modul **Kalender Publikasi (`/app/[workspaceId]/calendar`)** menjadi workspace penjadwalan konten sosial media yang bersih, padat, dan terintegrasi penuh dengan Produksi, Studio Naskah, Pustaka Media, Ringkasan, serta Analitik — mempertahankan struktur grid kalender bulanan eksisting, sidebar, header global, autentikasi, dan isolasi tenant.
+- **Scope and acceptance IDs:** `AC-02`, `AC-06`, `AC-07`, `AC-10`, `AC-11`, `AC-12` — status produksi tetap terpisah dari status publikasi, satu konten dapat memiliki beberapa jadwal lintas platform independen, jadwal terlambat tidak pernah otomatis ditandai terbit, serta publikasi manual wajib konfirmasi eksplisit tanpa klaim auto-post.
+- **Perubahan backend Laravel Go:**
+  - **Migrasi skema (`backend/database/migrations/2026_12_17_000007_add_notes_to_publications_table.go`, `migrations.go`):** Penambahan kolom forward-only nullable `notes` (text) pada tabel `publications` untuk menyimpan catatan publikasi opsional per jadwal.
+  - **Model & agregasi nyata (`backend/models/publication.go`, `backend/models/content.go`, `backend/actions/production.go`, `backend/handlers/calendar/calendar.go`):**
+    - `CalendarPublicationRow` kini menyertakan `notes` dan `thumbnail_asset_id` (subquery terisolasi workspace untuk aset `image/*` aktif terbaru — `nil` bila tidak ada gambar, tanpa thumbnail palsu).
+    - `GET /api/v1/workspaces/{w}/calendar` mendukung filter `status=overdue` (`status = 'scheduled' AND scheduled_at < now`).
+    - `ContentListItem` & `SelectContentListColumns` menambahkan `script_duration_seconds` hasil penjumlahan nyata `script_scenes.duration_seconds` untuk panel `Siap dijadwalkan`.
+  - **Pencegahan duplikat konkuren & penjadwalan multi-platform atomik (`backend/actions/publications.go`, `backend/handlers/publications/publications.go`, `backend/handlers/publicationschedules/publicationschedules.go`, `backend/routes/api.go`):**
+    - `CreatePublication`, `UpdatePublication`, `PublishPublication`, dan `BatchSchedulePublications` mengunci baris induk `contents` dengan `LockForUpdate()` di dalam transaksi serta menolak jadwal aktif ganda pada `(workspace_id, content_id, platform)` dengan `409 DUPLICATE_SCHEDULE` (jadwal `canceled`/`published` tidak memblokir jadwal ulang/baru).
+    - Endpoint baru `POST /api/v1/workspaces/{w}/contents/{content}/publications/batch` (`RequireEditor{}`) untuk membuat 1–3 jadwal lintas platform (masing-masing dengan waktu/tanggal override, caption, dan catatan) secara atomik dalam satu transaksi.
+    - Dukungan penuh `notes` pada `POST /publications`, `PATCH /publications/{id}`, dan `POST /publications/{id}/schedule`.
+  - **Feature test baru (`backend/tests/feature/calendar_studio_test.go` + perbaikan argumen `url.Values` di `production_studio_test.go`):** Menguji penolakan konten `draft` (`422 CONTENT_NOT_READY`), `script_duration_seconds` & `thumbnail_asset_id` nyata, batch multi-platform + `notes`, guard duplikat `409 DUPLICATE_SCHEDULE`, filter `status=overdue` dengan time-travel (tetap `scheduled`, `is_overdue: true`), reschedule dengan update `notes`, cancel → jadwal ulang berhasil, serta isolasi Viewer (`403`) dan Outsider (`404`).
+- **Perubahan frontend Next.js:**
+  - **Kontrak API, ikon & shell (`frontend/lib/api/types.ts`, `client.ts`, `frontend/components/ui/icons.tsx`, `frontend/components/layout/workspace-shell.tsx`, `frontend/app/app/[workspaceId]/calendar/page.tsx`):** Penambahan tipe `overdue`, `notes`, `thumbnail_asset_id`, `script_duration_seconds`, klien `batchCreateContentPublications`, ikon `PanelRightCloseIcon`/`PanelRightOpenIcon`/`GlobeIcon`, penghapusan judul ganda shell pada route `/calendar`, serta penerusan `userId` & status `overdue` dari Server Component.
+  - **Modul UI Kalender Publikasi (`frontend/features/calendar/`):**
+    - `calendar-utils.ts` & `platform-badge.tsx`: Helper tanggal/rentang, kunci drag-and-drop (`DND_PUB_PREFIX`, `DND_CONTENT_PREFIX`), persistensi tampilan kalender (`month`/`week`/`list`) dan status panel kanan per pengguna via `useSyncExternalStore`, serta `PlatformGlyph`/`PlatformTag` dan `publicationStatusMeta` yang memisahkan identitas platform dari status publikasi.
+    - `ready-content-panel.tsx`: Panel kanan yang dapat dilipat (`Siap dijadwalkan`) khusus menampilkan konten produksi layak jadwal (`ready`/`completed`, non-arsip) lengkap dengan thumbnail nyata bila ada, format, durasi naskah nyata, badge kelayakan, dukungan drag-to-date, dan tombol `Jadwalkan` aksesibel keyboard.
+    - `schedule-modal.tsx`: Modal terpusat multi-platform dari tombol utama, `+` pada sel tanggal, drag konten siap ke tanggal, maupun tombol `Jadwalkan`; mendukung pemilihan konten layak, 1–3 platform sekaligus, pemeriksaan jadwal aktif untuk mencegah duplikat, tanggal utama terisi otomatis, jam khusus per platform, opsional override tanggal per platform, satu indikator zona waktu, caption, dan catatan publikasi.
+    - `publication-detail-drawer.tsx`: Drawer detail sisi kanan (`480px`, menjaga posisi gulir kalender) dengan thumbnail nyata bila ada, tautan lintas modul (**Produksi**, **Naskah**, **Media**, **Analitik**), tab `Atur & Jadwal ulang` (mengubah jadwal/caption/notes + pembatalan 2 langkah), tab `Konfirmasi terbit` (URL `http/https`, waktu terbit aktual, centang konfirmasi manual eksplisit), penanganan `409 VERSION_CONFLICT`, serta tautan koreksi teraudit untuk konten yang sudah terbit.
+    - `calendar-views.tsx` & `calendar-workspace.tsx`: Header ringkas, toolbar borderless tanpa kartu KPI/banner dekoratif, heading Bulan & Tahun lebih menonjol, zona waktu ditampilkan **satu kali**, pembedaan akhir pekan & tanggal luar bulan, sorotan Hari Ini, chip maks 3 per tanggal + dialog overflow `+N lainnya` fungsional, drag-and-drop reschedule dengan update optimistik & rollback penuh saat API gagal, serta tampilan Agenda Mobile responsif tanpa horizontal scroll pada `360px`.
+- **Commands executed and actual results:**
+  - Log live Next.js (`frontend/.next/dev/logs/next-development.log` baris 87–93) mencatat kompilasi terakhir berhasil bersih (`✓ Compiled in 30ms–1423ms`, 0 compile error) untuk modul bersama yang tersentuh.
+  - Audit statis lengkap terhadap dokumentasi paket terpasang `go.laravel.com@v0.3.0` (`queries.md`, `validation.md`) dan test eksisting (`e2e_mvp_flow_test.go`) memverifikasi `LockForUpdate()`, `Pluck[string]`, `SelectSub`, validasi slice nested, serta menangkap dan memperbaiki tipe parameter `Upload` (`map[string]string` → `url.Values`) pada `calendar_studio_test.go` dan `production_studio_test.go`.
+  - **Blocker lingkungan (dilaporkan jujur):** `run_command` masih diblokir error harness `Shell Injection Detected` akibat karakter backtick pada path profil Windows (`C:\Users\PC`\`), dan subagent browser (`Calendar Studio Visual Verifier`) tidak dapat terhubung ke Chrome (`ENOENT: C:\Users\PC`\AppData\Local\Google\Chrome\User Data\DevToolsActivePort`) karena Chrome remote debugging belum diaktifkan. Oleh karena itu migrasi DB, `go test ./...`, `npm run lint`, `npm run typecheck`, `npm run build`, dan inspeksi screenshot browser desktop/tablet/mobile **belum dapat dieksekusi langsung oleh agent** dan status ditandai **Partial — Menunggu verifikasi lokal**.
+- **Known limitations:**
+  - Jalankan `go run . migrate` dan mulai ulang `go run . serve` di backend lokal agar kolom `publications.notes`, filter `status=overdue`, `thumbnail_asset_id` kalender, `script_duration_seconds`, dan endpoint `POST /contents/{content}/publications/batch` aktif di server lokal.
+  - Publikasi tetap manual dengan konfirmasi eksplisit (tanpa klaim auto-posting API eksternal) dan mencakup 3 platform publikasi video pendek yang didukung skema MVP (`TikTok`, `YouTube Shorts`, `Instagram Reels`).
+- **Next task / suggested commit:**
+  - Jalankan migrasi dan seluruh verifikasi lokal backend & frontend melalui Windows PowerShell, lalu verifikasi tampilan kosong & terisi di browser pada `1440px`, `768px`, dan `360px` (termasuk multi-platform scheduling, drag-and-drop reschedule, filter `Terlambat`, `+N lainnya`, dan konfirmasi terbit manual).
+  - Suggested commit (commit hanya jika diminta): `feat: redesign publication calendar with ready panel and multi-platform scheduling`
+
+## Log template (append per slice)
+- Date / phase / task:
+- Scope and acceptance IDs:
+- Files changed:
+- Commands executed and actual results:
+- UI verification / viewport evidence:
+- Known blockers / assumptions:
+- Next task / suggested commit:
