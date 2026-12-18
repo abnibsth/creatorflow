@@ -37,6 +37,26 @@ func (f *StoreRequest) Rules() validation.Rules {
 	)
 }
 
+type UpdateRequest struct {
+	Views            validation.Sometimes[*int64]  `json:"views"`
+	Likes            validation.Sometimes[*int64]  `json:"likes"`
+	Comments         validation.Sometimes[*int64]  `json:"comments"`
+	Shares           validation.Sometimes[*int64]  `json:"shares"`
+	WatchTimeSeconds validation.Sometimes[*int64]  `json:"watch_time_seconds"`
+	Notes            validation.Sometimes[*string] `json:"notes"`
+}
+
+func (f *UpdateRequest) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.Views, rule.Min(0)),
+		rule.Field(&f.Likes, rule.Min(0)),
+		rule.Field(&f.Comments, rule.Min(0)),
+		rule.Field(&f.Shares, rule.Min(0)),
+		rule.Field(&f.WatchTimeSeconds, rule.Min(0)),
+		rule.Field(&f.Notes, rule.Max(1000)),
+	)
+}
+
 func Index(r *web.Request) *web.Response {
 	publicationID, ok := api.ParsePathUUID(r, "publication")
 	if !ok {
@@ -100,4 +120,50 @@ func Store(r *web.Request) *web.Response {
 	}
 
 	return api.Created(snapshot).WithHeader("Cache-Control", "no-store")
+}
+
+func Update(r *web.Request) *web.Response {
+	publicationID, ok := api.ParsePathUUID(r, "publication")
+	if !ok {
+		return web.Abort(http.StatusNotFound)
+	}
+	snapshotID, ok := api.ParsePathUUID(r, "snapshot")
+	if !ok {
+		return web.Abort(http.StatusNotFound)
+	}
+
+	form, err := r.Validate[UpdateRequest]()
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	access, _ := workspacectx.FromContext(r)
+	user := models.CurrentUser(r)
+
+	snapshot, err := actions.UpdateMetricSnapshot(
+		r,
+		access.Workspace.ID,
+		publicationID,
+		snapshotID,
+		user.ID,
+		actions.UpdateMetricSnapshotInput{
+			Views:            form.Views.Value,
+			Likes:            form.Likes.Value,
+			Comments:         form.Comments.Value,
+			Shares:           form.Shares.Value,
+			WatchTimeSeconds: form.WatchTimeSeconds.Value,
+			Notes:            form.Notes.Value,
+			ViewsSet:         form.Views.Present,
+			LikesSet:         form.Likes.Present,
+			CommentsSet:      form.Comments.Present,
+			SharesSet:        form.Shares.Present,
+			WatchTimeSet:     form.WatchTimeSeconds.Present,
+			NotesSet:         form.Notes.Present,
+		},
+	)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return api.OK(snapshot).WithHeader("Cache-Control", "no-store")
 }

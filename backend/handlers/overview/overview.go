@@ -342,6 +342,7 @@ func Show(r *web.Request) *web.Response {
 	assetsCount, err := db.Table("assets").
 		WhereEq("workspace_id", workspaceID).
 		WhereNull("deleted_at").
+		WhereNull("trashed_at").
 		Count(r)
 	if err != nil {
 		return web.Fail(err)

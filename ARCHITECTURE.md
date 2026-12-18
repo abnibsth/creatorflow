@@ -70,8 +70,10 @@ Prefix `/api/v1`. JSON success `{ "data": ... }`, list additionally `meta` with 
 | GET | /workspaces/{w}/assets/{id}/file | Authorized download/preview |
 | DELETE | /workspaces/{w}/assets/{id} | Delete with attachment confirmation |
 | POST/DELETE | /workspaces/{w}/contents/{id}/assets/{asset} | Attach/detach |
-| GET/POST | /workspaces/{w}/publications/{id}/metrics | Snapshot history/add manual data |
-| GET | /workspaces/{w}/analytics | Latest values and filters |
+| GET/POST | /workspaces/{w}/publications/{id}/metrics | Snapshot history/add manual data (`source=manual`, unique per publication/source/observed_at) |
+| PATCH | /workspaces/{w}/publications/{id}/metrics/{snapshot} | Audited manual snapshot correction (non-negative, at least one metric non-null) |
+| GET | /workspaces/{w}/analytics | Centralized aggregation: latest non-cumulative totals, `date_scope` (`published_at`/`observed_at`), comparable deltas, sparse cumulative timeline (`series`), platform summary, thumbnails, and `published_options` |
+| GET | /workspaces/{w}/analytics/history | Paginated chronological manual snapshot log with deltas vs prior snapshot |
 
 These endpoints are proposed contracts, not existing framework endpoints. Implement only phase scope and document final OpenAPI (or equivalent API reference) as code evolves. `/publish` records a manual publication; it never calls platform API in MVP.
 

@@ -549,13 +549,35 @@ export interface CalendarData {
 
 export type AssetKind = "image" | "audio" | "video" | "";
 
+export type AssetScope = "active" | "trash" | "all";
+
+export type AssetSortOption = "latest" | "oldest" | "name_asc" | "size_desc";
+
+export interface MediaFolderItem {
+  id: string;
+  workspace_id: string;
+  parent_id: string | null;
+  name: string;
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+  asset_count: number;
+  child_folder_count: number;
+}
+
 export interface AssetItem {
   id: string;
   workspace_id: string;
+  folder_id?: string | null;
   filename: string;
   mime: string;
   bytes: number;
+  is_favorite?: boolean;
+  width?: number | null;
+  height?: number | null;
+  duration_seconds?: number | null;
   created_by: string;
+  trashed_at?: string | null;
   deleted_at: string | null;
   created_at: string;
   updated_at: string;
@@ -563,10 +585,30 @@ export interface AssetItem {
   kind: AssetKind;
 }
 
+export interface AssetUsageContent {
+  content_id: string;
+  title: string;
+  stage: ContentStage;
+  format: ContentFormat;
+  usage_type: "attachment" | "storyboard" | string;
+  attached_at: string;
+}
+
 export interface AssetStorageSnapshot {
   used_bytes: number;
   quota_bytes: number;
   max_file_bytes: number;
+}
+
+export interface AssetDetailData {
+  asset: AssetItem;
+  folder: {
+    id: string;
+    name: string;
+    parent_id: string | null;
+  } | null;
+  usages: AssetUsageContent[];
+  storage: AssetStorageSnapshot;
 }
 
 export interface AssetUploadResult {
@@ -576,6 +618,24 @@ export interface AssetUploadResult {
 
 export interface AssetDeleteResult {
   deleted: boolean;
+  storage: AssetStorageSnapshot;
+}
+
+export interface UpdateAssetPayload {
+  filename?: string;
+  is_favorite?: boolean;
+  folder_id?: string | null;
+}
+
+export interface BulkAssetsPayload {
+  action: "move" | "trash" | "restore" | "delete";
+  asset_ids: string[];
+  folder_id?: string | null;
+  force?: boolean;
+}
+
+export interface BulkAssetsResult {
+  affected: number;
   storage: AssetStorageSnapshot;
 }
 
@@ -611,6 +671,17 @@ export interface RecordMetricSnapshotPayload {
   notes?: string | null;
 }
 
+export type AnalyticsDateScope = "published_at" | "observed_at";
+
+export interface UpdateMetricSnapshotPayload {
+  views?: number | null;
+  likes?: number | null;
+  comments?: number | null;
+  shares?: number | null;
+  watch_time_seconds?: number | null;
+  notes?: string | null;
+}
+
 export interface AnalyticsReportedCounts {
   views: number;
   likes: number;
@@ -619,15 +690,36 @@ export interface AnalyticsReportedCounts {
   watch_time_seconds: number;
 }
 
+export interface AnalyticsMetricDelta {
+  current_sum: number | null;
+  previous_sum: number | null;
+  delta: number | null;
+  percent_change: number | null;
+  comparable_count: number;
+  total_reported_count: number;
+  comparison_label: string;
+}
+
+export interface AnalyticsDeltas {
+  views: AnalyticsMetricDelta;
+  likes: AnalyticsMetricDelta;
+  comments: AnalyticsMetricDelta;
+  shares: AnalyticsMetricDelta;
+  watch_time_seconds: AnalyticsMetricDelta;
+}
+
 export interface AnalyticsSummary {
   publications_count: number;
   publications_with_metrics: number;
+  total_published_workspace?: number;
+  total_snapshots_in_scope?: number;
   views_total: number | null;
   likes_total: number | null;
   comments_total: number | null;
   shares_total: number | null;
   watch_time_seconds_total: number | null;
   reported_counts: AnalyticsReportedCounts;
+  deltas?: AnalyticsDeltas;
 }
 
 export interface PlatformAnalyticsSummary {
@@ -638,6 +730,24 @@ export interface PlatformAnalyticsSummary {
   likes_total: number | null;
   comments_total: number | null;
   shares_total: number | null;
+  watch_time_seconds_total?: number | null;
+  watch_time_reported_count?: number;
+}
+
+export interface AnalyticsSeriesPoint {
+  date: string;
+  observed_publications_count: number;
+  views_total: number | null;
+  likes_total: number | null;
+  comments_total: number | null;
+  shares_total: number | null;
+  watch_time_seconds_total: number | null;
+  covered_views: number;
+  covered_likes: number;
+  covered_comments: number;
+  covered_shares: number;
+  covered_watch_time: number;
+  dataset_changed: boolean;
 }
 
 export interface PublicationAnalyticsItem {
@@ -648,16 +758,55 @@ export interface PublicationAnalyticsItem {
   platform: Platform;
   published_at: string | null;
   published_url: string | null;
+  thumbnail_asset_id?: string | null;
   snapshot_count: number;
   latest_snapshot: MetricSnapshot | null;
+  previous_snapshot?: MetricSnapshot | null;
+}
+
+export interface PublishedOptionItem {
+  publication_id: string;
+  content_id: string;
+  content_title: string;
+  platform: Platform;
+  published_at: string | null;
+}
+
+export interface AnalyticsHistoryItem {
+  id: string;
+  publication_id: string;
+  content_id: string;
+  content_title: string;
+  content_format: ContentFormat;
+  platform: Platform;
+  thumbnail_asset_id?: string | null;
+  source: "manual";
+  observed_at: string;
+  views: number | null;
+  likes: number | null;
+  comments: number | null;
+  shares: number | null;
+  watch_time_seconds: number | null;
+  notes: string | null;
+  delta_views: number | null;
+  delta_likes: number | null;
+  created_at: string;
+  updated_at: string;
 }
 
 export interface AnalyticsData {
   timezone: string;
+  date_scope?: AnalyticsDateScope;
+  from?: string;
+  to?: string;
+  platform?: string;
   source_note: string;
+  series_truncated?: boolean;
   summary: AnalyticsSummary;
   by_platform: PlatformAnalyticsSummary[];
+  series?: AnalyticsSeriesPoint[];
   publications: PublicationAnalyticsItem[];
+  published_options?: PublishedOptionItem[];
 }
 
 export class ApiClientError extends Error {

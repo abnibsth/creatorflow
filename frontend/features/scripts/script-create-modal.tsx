@@ -16,7 +16,7 @@ import { InputField } from "@/components/ui/input";
 import { SelectField } from "@/components/ui/select";
 import { TextareaField } from "@/components/ui/textarea";
 import {
-  convertIdeaToContent,
+  convertIdea,
   createContent,
   listIdeas,
   saveContentScript,
@@ -227,7 +227,7 @@ function ScriptCreateModalBody({
     setBannerError(null);
     setConvertingIdeaId(idea.id);
     try {
-      const result = await convertIdeaToContent(workspaceId, idea.id);
+      const result = await convertIdea(workspaceId, idea.id);
       if (result.content.stage === "draft") {
         await transitionContentStage(workspaceId, result.content.id, {
           stage: "scripting",

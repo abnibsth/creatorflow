@@ -14,4 +14,5 @@ var All = []db.Migration{
 	{Name: "2026_12_17_000006_enrich_contents_table", Run: enrichContentsTable},
 	{Name: "2026_12_17_000007_add_notes_to_publications_table", Run: addNotesToPublicationsTable},
 	{Name: "2026_12_18_000008_enrich_script_scenes_table", Run: enrichScriptScenesTable},
+	{Name: "2026_12_18_000009_add_media_folders_and_enrich_assets", Run: addMediaFoldersAndEnrichAssets},
 }

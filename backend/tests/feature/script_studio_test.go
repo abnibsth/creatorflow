@@ -223,7 +223,7 @@ func TestScriptStudioListStoryboardMetadataAssetsVersionConflictAndIsolation(t *
 
 	// 8. Authorization: Viewer can read GET /scripts (200) but cannot mutate script (403); Outsider gets 404.
 	viewerBrowser := client.NewBrowser().ActingAs(&viewer)
-	viewerBrowser.GetJSON(wsA + "/scripts").AssertOK().AssertJSONCount("data", 2)
+	viewerBrowser.GetJSON(wsA+"/scripts").AssertOK().AssertJSONCount("data", 2)
 	viewerBrowser.PutJSON(fmt.Sprintf("%s/contents/%s/script", wsA, cFromIdeaID), map[string]any{
 		"hook":    "Viewer tidak boleh edit",
 		"body":    "",

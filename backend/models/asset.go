@@ -71,23 +71,54 @@ func SanitizeFilename(raw, fallbackExt string) string {
 	return base
 }
 
-type Asset struct {
+type MediaFolder struct {
 	ID          uuid.UUID  `json:"id"`
 	WorkspaceID uuid.UUID  `json:"workspace_id"`
-	ObjectKey   string     `json:"-"`
-	Filename    string     `json:"filename"`
-	Mime        string     `json:"mime"`
-	Bytes       int64      `json:"bytes"`
+	ParentID    *uuid.UUID `json:"parent_id"`
+	Name        string     `json:"name"`
 	CreatedBy   uuid.UUID  `json:"created_by"`
-	DeletedAt   *time.Time `json:"deleted_at"`
 	CreatedAt   time.Time  `json:"created_at"`
 	UpdatedAt   time.Time  `json:"updated_at"`
+}
+
+type MediaFolderListItem struct {
+	MediaFolder
+	AssetCount       int `json:"asset_count"`
+	ChildFolderCount int `json:"child_folder_count"`
+}
+
+type Asset struct {
+	ID              uuid.UUID  `json:"id"`
+	WorkspaceID     uuid.UUID  `json:"workspace_id"`
+	FolderID        *uuid.UUID `json:"folder_id"`
+	ObjectKey       string     `json:"-"`
+	Filename        string     `json:"filename"`
+	Mime            string     `json:"mime"`
+	Bytes           int64      `json:"bytes"`
+	IsFavorite      bool       `json:"is_favorite"`
+	Width           *int       `json:"width"`
+	Height          *int       `json:"height"`
+	DurationSeconds *int       `json:"duration_seconds"`
+	CreatedBy       uuid.UUID  `json:"created_by"`
+	TrashedAt       *time.Time `json:"trashed_at"`
+	DeletedAt       *time.Time `json:"deleted_at"`
+	CreatedAt       time.Time  `json:"created_at"`
+	UpdatedAt       time.Time  `json:"updated_at"`
 }
 
 type AssetListItem struct {
 	Asset
 	AttachedCount int       `json:"attached_count"`
 	Kind          AssetKind `json:"kind" db:"-"`
+}
+
+type AssetUsageContent struct {
+	ContentID  uuid.UUID     `json:"content_id"`
+	Title      string        `json:"title"`
+	Stage      ContentStage  `json:"stage"`
+	Format     ContentFormat `json:"format"`
+	UsageType  string        `json:"usage_type"`
+	AttachedAt time.Time     `json:"attached_at"`
 }
 
 type ContentAsset struct {

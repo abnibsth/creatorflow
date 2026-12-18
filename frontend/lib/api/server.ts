@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import { getBackendInternalUrl, SSR_HEALTH_TIMEOUT_MS } from "@/lib/config.server";
 import {
   type AnalyticsData,
+  type AnalyticsHistoryItem,
   type ApiListResponse,
   type ApiMeta,
   type ApiSuccess,
@@ -16,6 +17,7 @@ import {
   type IdeaItem,
   type IdeaRecommendationsData,
   type MeData,
+  type MediaFolderItem,
   type PublicationItem,
   type ScriptDetail,
   type ScriptListItem,
@@ -299,10 +301,18 @@ export async function getServerCalendar(
 
 export async function getServerAssets(
   workspaceId: string,
-  query = "?page=1&per_page=25",
+  query = "?page=1&per_page=30",
 ): Promise<ProbeResult<ListProbeData<AssetItem>>> {
   return serverApiGetList<AssetItem>(
     `/workspaces/${encodeURIComponent(workspaceId)}/assets${query}`,
+  );
+}
+
+export async function getServerMediaFolders(
+  workspaceId: string,
+): Promise<ProbeResult<MediaFolderItem[]>> {
+  return serverApiGet<MediaFolderItem[]>(
+    `/workspaces/${encodeURIComponent(workspaceId)}/media-folders`,
   );
 }
 
@@ -321,5 +331,14 @@ export async function getServerAnalytics(
 ): Promise<ProbeResult<AnalyticsData>> {
   return serverApiGet<AnalyticsData>(
     `/workspaces/${encodeURIComponent(workspaceId)}/analytics${query}`,
+  );
+}
+
+export async function getServerAnalyticsHistory(
+  workspaceId: string,
+  query = "?page=1&per_page=25",
+): Promise<ProbeResult<ListProbeData<AnalyticsHistoryItem>>> {
+  return serverApiGetList<AnalyticsHistoryItem>(
+    `/workspaces/${encodeURIComponent(workspaceId)}/analytics/history${query}`,
   );
 }

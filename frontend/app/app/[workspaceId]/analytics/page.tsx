@@ -6,7 +6,7 @@ import { AnalyticsWorkspace } from "@/features/analytics/analytics-workspace";
 import { getServerAnalytics, getServerWorkspace } from "@/lib/api/server";
 
 export const metadata: Metadata = {
-  title: "Analitik Manual",
+  title: "Analitik",
 };
 
 async function AnalyticsPageContent({

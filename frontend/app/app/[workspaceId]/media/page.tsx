@@ -5,12 +5,14 @@ import { ErrorState, LoadingSkeleton } from "@/components/ui/state-panel";
 import { MediaWorkspace } from "@/features/media/media-workspace";
 import {
   getServerAssets,
+  getServerMe,
+  getServerMediaFolders,
   getServerWorkspace,
   getServerWorkspaceOverview,
 } from "@/lib/api/server";
 
 export const metadata: Metadata = {
-  title: "Pustaka Media Privat",
+  title: "Pustaka Media",
 };
 
 async function MediaPageContent({
@@ -20,20 +22,30 @@ async function MediaPageContent({
 }) {
   const { workspaceId } = await params;
 
-  const [assets, overview] = await Promise.all([
-    getServerAssets(workspaceId),
+  const [me, assets, folders, overview] = await Promise.all([
+    getServerMe(),
+    getServerAssets(workspaceId, "?folder_id=root&page=1&per_page=30"),
+    getServerMediaFolders(workspaceId),
     getServerWorkspaceOverview(workspaceId),
   ]);
 
-  const workspace = overview.ok && overview.data
-    ? { ok: true, data: overview.data.workspace, errorMessage: null, requestId: overview.requestId }
-    : await getServerWorkspace(workspaceId);
+  const workspace =
+    overview.ok && overview.data
+      ? {
+          ok: true,
+          data: overview.data.workspace,
+          errorMessage: null,
+          requestId: overview.requestId,
+        }
+      : await getServerWorkspace(workspaceId);
 
   if (!workspace.ok || !workspace.data) {
     return (
       <ErrorState
         title="Gagal memuat workspace"
-        message={workspace.errorMessage ?? "Data workspace tidak dapat dimuat saat ini."}
+        message={
+          workspace.errorMessage ?? "Data workspace tidak dapat dimuat saat ini."
+        }
         requestId={workspace.requestId}
       />
     );
@@ -43,7 +55,9 @@ async function MediaPageContent({
     return (
       <ErrorState
         title="Gagal memuat pustaka media"
-        message={assets.errorMessage ?? "Daftar media tidak dapat dimuat saat ini."}
+        message={
+          assets.errorMessage ?? "Daftar media tidak dapat dimuat saat ini."
+        }
         requestId={assets.requestId}
       />
     );
@@ -58,8 +72,10 @@ async function MediaPageContent({
   return (
     <MediaWorkspace
       workspace={workspace.data}
+      userId={me.data?.user.id ?? "anon"}
       initialItems={assets.data.items}
       initialMeta={assets.data.meta}
+      initialFolders={folders.ok && folders.data ? folders.data : []}
       initialStorage={storage}
     />
   );

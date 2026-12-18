@@ -27,6 +27,7 @@ import (
 	"app/handlers/idearestores"
 	"app/handlers/ideas"
 	"app/handlers/me"
+	"app/handlers/mediafolders"
 	"app/handlers/overview"
 	"app/handlers/publicationcancels"
 	"app/handlers/publicationcorrections"
@@ -209,7 +210,20 @@ func API(route *routing.Router, cfg *config.Config) {
 				Name("api.publications.correct")
 			route.Get("/calendar", calendar.Index).Name("api.calendar.index")
 
-			// Private media library & attachments (Phase 4)
+			// Private media library, folders & attachments (Phase 4)
+			route.Get("/media-folders", mediafolders.Index).Name("api.media_folders.index")
+			route.Post("/media-folders", mediafolders.Store).
+				Middleware(workspacectx.RequireEditor{}).
+				Name("api.media_folders.store")
+			route.Patch("/media-folders/{folder}", mediafolders.Update).
+				Where("folder", routing.UUID).
+				Middleware(workspacectx.RequireEditor{}).
+				Name("api.media_folders.update")
+			route.Delete("/media-folders/{folder}", mediafolders.Destroy).
+				Where("folder", routing.UUID).
+				Middleware(workspacectx.RequireEditor{}).
+				Name("api.media_folders.destroy")
+
 			route.Get("/assets", assets.Index).Name("api.assets.index")
 			route.Post("/assets", assets.Store).
 				Middleware(
@@ -219,6 +233,24 @@ func API(route *routing.Router, cfg *config.Config) {
 				Limits(web.Limits{Uploads: 105 << 20, Files: 1}).
 				Timeout(2 * time.Minute).
 				Name("api.assets.store")
+			route.Post("/assets/bulk", assets.Bulk).
+				Middleware(workspacectx.RequireEditor{}).
+				Name("api.assets.bulk")
+			route.Get("/assets/{asset}", assets.Show).
+				Where("asset", routing.UUID).
+				Name("api.assets.show")
+			route.Patch("/assets/{asset}", assets.Update).
+				Where("asset", routing.UUID).
+				Middleware(workspacectx.RequireEditor{}).
+				Name("api.assets.update")
+			route.Post("/assets/{asset}/trash", assets.Trash).
+				Where("asset", routing.UUID).
+				Middleware(workspacectx.RequireEditor{}).
+				Name("api.assets.trash")
+			route.Post("/assets/{asset}/restore", assets.Restore).
+				Where("asset", routing.UUID).
+				Middleware(workspacectx.RequireEditor{}).
+				Name("api.assets.restore")
 			route.Get("/assets/{asset}/file", assets.File).
 				Where("asset", routing.UUID).
 				Name("api.assets.file")
@@ -248,6 +280,12 @@ func API(route *routing.Router, cfg *config.Config) {
 				Where("publication", routing.UUID).
 				Middleware(workspacectx.RequireEditor{}).
 				Name("api.publications.metrics.store")
+			route.Patch("/publications/{publication}/metrics/{snapshot}", publicationmetrics.Update).
+				Where("publication", routing.UUID).
+				Where("snapshot", routing.UUID).
+				Middleware(workspacectx.RequireEditor{}).
+				Name("api.publications.metrics.update")
 			route.Get("/analytics", analytics.Index).Name("api.analytics.index")
+			route.Get("/analytics/history", analytics.History).Name("api.analytics.history")
 		})
 }

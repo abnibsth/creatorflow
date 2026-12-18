@@ -1,15 +1,22 @@
 import {
   ApiClientError,
   type AnalyticsData,
+  type AnalyticsDateScope,
+  type AnalyticsHistoryItem,
   type ApiListResponse,
   type ApiSuccess,
   type AssetDeleteResult,
+  type AssetDetailData,
   type AssetItem,
   type AssetKind,
+  type AssetScope,
+  type AssetSortOption,
   type AssetUploadResult,
   type AttachAssetResult,
   type BatchPublicationMutationResult,
   type BatchSchedulePublicationsPayload,
+  type BulkAssetsPayload,
+  type BulkAssetsResult,
   type CalendarData,
   type CalendarStatusFilter,
   type ChecklistItem,
@@ -38,6 +45,7 @@ import {
   type IdeaStatusFilter,
   type LoginPayload,
   type MeData,
+  type MediaFolderItem,
   type MetricSnapshot,
   type Platform,
   type PublicationItem,
@@ -52,7 +60,9 @@ import {
   type ScriptListItem,
   type ScriptSortOption,
   type ScriptStatus,
+  type UpdateAssetPayload,
   type UpdateContentPayload,
+  type UpdateMetricSnapshotPayload,
   type UpdateIdeaPayload,
   type UpdatePublicationPayload,
   type UserProfile,
@@ -966,6 +976,10 @@ export async function getCalendar(
 export interface ListAssetsParams {
   q?: string;
   kind?: AssetKind | "all";
+  folder_id?: string;
+  scope?: AssetScope;
+  favorite?: boolean;
+  sort?: AssetSortOption;
   page?: number;
   per_page?: number;
 }
@@ -978,6 +992,10 @@ export async function listAssets(
   const query = buildQuery({
     q: params.q,
     kind: params.kind,
+    folder_id: params.folder_id,
+    scope: params.scope,
+    favorite: params.favorite ? "true" : undefined,
+    sort: params.sort,
     page: params.page,
     per_page: params.per_page,
   });
@@ -986,6 +1004,18 @@ export async function listAssets(
     `/workspaces/${encodeURIComponent(workspaceId)}/assets${query}`,
     { signal },
   );
+}
+
+export async function getAssetDetail(
+  workspaceId: string,
+  assetId: string,
+  signal?: AbortSignal,
+): Promise<AssetDetailData> {
+  const result = await apiRequest<ApiSuccess<AssetDetailData>>(
+    `/workspaces/${encodeURIComponent(workspaceId)}/assets/${encodeURIComponent(assetId)}`,
+    { signal },
+  );
+  return result.data;
 }
 
 export function getAssetFileUrl(
@@ -1002,19 +1032,67 @@ export async function uploadAssetWithProgress(
   file: File,
   options: {
     contentId?: string;
+    folderId?: string | null;
+    width?: number | null;
+    height?: number | null;
+    durationSeconds?: number | null;
     onProgress?: (percent: number) => void;
+    signal?: AbortSignal;
   } = {},
 ): Promise<AssetUploadResult> {
-  await ensureCsrfCookie();
+  if (options.signal?.aborted) {
+    throw new ApiClientError({
+      status: 0,
+      code: "UPLOAD_ABORTED",
+      message: "Unggahan dibatalkan.",
+    });
+  }
+
+  await ensureCsrfCookie(options.signal);
 
   const formData = new FormData();
   formData.append("file", file);
   if (options.contentId) {
     formData.append("content_id", options.contentId);
   }
+  if (options.folderId) {
+    formData.append("folder_id", options.folderId);
+  }
+  if (typeof options.width === "number" && options.width > 0) {
+    formData.append("width", String(Math.round(options.width)));
+  }
+  if (typeof options.height === "number" && options.height > 0) {
+    formData.append("height", String(Math.round(options.height)));
+  }
+  if (typeof options.durationSeconds === "number" && options.durationSeconds >= 0) {
+    formData.append("duration_seconds", String(Math.round(options.durationSeconds)));
+  }
 
   return new Promise<AssetUploadResult>((resolve, reject) => {
     const xhr = new XMLHttpRequest();
+
+    const cleanupAbort = () => {
+      options.signal?.removeEventListener("abort", handleAbort);
+    };
+
+    const handleAbort = () => {
+      xhr.abort();
+    };
+
+    if (options.signal) {
+      if (options.signal.aborted) {
+        reject(
+          new ApiClientError({
+            status: 0,
+            code: "UPLOAD_ABORTED",
+            message: "Unggahan dibatalkan.",
+          }),
+        );
+        return;
+      }
+      options.signal.addEventListener("abort", handleAbort, { once: true });
+    }
+
     xhr.open(
       "POST",
       `${API_BASE}/workspaces/${encodeURIComponent(workspaceId)}/assets`,
@@ -1035,7 +1113,19 @@ export async function uploadAssetWithProgress(
       }
     };
 
+    xhr.onabort = () => {
+      cleanupAbort();
+      reject(
+        new ApiClientError({
+          status: 0,
+          code: "UPLOAD_ABORTED",
+          message: "Unggahan dibatalkan.",
+        }),
+      );
+    };
+
     xhr.onerror = () => {
+      cleanupAbort();
       reject(
         new ApiClientError({
           status: 0,
@@ -1046,6 +1136,7 @@ export async function uploadAssetWithProgress(
     };
 
     xhr.onload = () => {
+      cleanupAbort();
       let parsed: unknown = null;
       try {
         parsed = xhr.responseText ? JSON.parse(xhr.responseText) : null;
@@ -1088,6 +1179,75 @@ export async function uploadAssetWithProgress(
   });
 }
 
+export async function updateAsset(
+  workspaceId: string,
+  assetId: string,
+  payload: UpdateAssetPayload,
+  signal?: AbortSignal,
+): Promise<AssetItem> {
+  await ensureCsrfCookie(signal);
+  const result = await apiRequest<ApiSuccess<{ asset: AssetItem }>>(
+    `/workspaces/${encodeURIComponent(workspaceId)}/assets/${encodeURIComponent(assetId)}`,
+    {
+      method: "PATCH",
+      body: payload,
+      signal,
+    },
+  );
+  return result.data.asset;
+}
+
+export async function trashAsset(
+  workspaceId: string,
+  assetId: string,
+  force = false,
+  signal?: AbortSignal,
+): Promise<AssetItem> {
+  await ensureCsrfCookie(signal);
+  const query = force ? "?force=true" : "";
+  const result = await apiRequest<ApiSuccess<{ asset: AssetItem }>>(
+    `/workspaces/${encodeURIComponent(workspaceId)}/assets/${encodeURIComponent(assetId)}/trash${query}`,
+    {
+      method: "POST",
+      signal,
+    },
+  );
+  return result.data.asset;
+}
+
+export async function restoreAsset(
+  workspaceId: string,
+  assetId: string,
+  signal?: AbortSignal,
+): Promise<AssetItem> {
+  await ensureCsrfCookie(signal);
+  const result = await apiRequest<ApiSuccess<{ asset: AssetItem }>>(
+    `/workspaces/${encodeURIComponent(workspaceId)}/assets/${encodeURIComponent(assetId)}/restore`,
+    {
+      method: "POST",
+      signal,
+    },
+  );
+  return result.data.asset;
+}
+
+export async function bulkAssetsAction(
+  workspaceId: string,
+  payload: BulkAssetsPayload,
+  signal?: AbortSignal,
+): Promise<BulkAssetsResult> {
+  await ensureCsrfCookie(signal);
+  const result = await apiRequest<ApiSuccess<BulkAssetsResult>>(
+    `/workspaces/${encodeURIComponent(workspaceId)}/assets/bulk`,
+    {
+      method: "POST",
+      body: payload,
+      signal,
+    },
+  );
+  return result.data;
+}
+
 export async function deleteAsset(
   workspaceId: string,
   assetId: string,
@@ -1104,6 +1264,67 @@ export async function deleteAsset(
     },
   );
   return result.data;
+}
+
+export async function listMediaFolders(
+  workspaceId: string,
+  signal?: AbortSignal,
+): Promise<MediaFolderItem[]> {
+  const result = await apiRequest<ApiSuccess<MediaFolderItem[]>>(
+    `/workspaces/${encodeURIComponent(workspaceId)}/media-folders`,
+    { signal },
+  );
+  return result.data;
+}
+
+export async function createMediaFolder(
+  workspaceId: string,
+  payload: { name: string; parent_id?: string | null },
+  signal?: AbortSignal,
+): Promise<MediaFolderItem> {
+  await ensureCsrfCookie(signal);
+  const result = await apiRequest<ApiSuccess<MediaFolderItem>>(
+    `/workspaces/${encodeURIComponent(workspaceId)}/media-folders`,
+    {
+      method: "POST",
+      body: payload,
+      signal,
+    },
+  );
+  return result.data;
+}
+
+export async function updateMediaFolder(
+  workspaceId: string,
+  folderId: string,
+  payload: { name?: string; parent_id?: string | null },
+  signal?: AbortSignal,
+): Promise<MediaFolderItem> {
+  await ensureCsrfCookie(signal);
+  const result = await apiRequest<ApiSuccess<MediaFolderItem>>(
+    `/workspaces/${encodeURIComponent(workspaceId)}/media-folders/${encodeURIComponent(folderId)}`,
+    {
+      method: "PATCH",
+      body: payload,
+      signal,
+    },
+  );
+  return result.data;
+}
+
+export async function deleteMediaFolder(
+  workspaceId: string,
+  folderId: string,
+  signal?: AbortSignal,
+): Promise<void> {
+  await ensureCsrfCookie(signal);
+  await apiRequest<void>(
+    `/workspaces/${encodeURIComponent(workspaceId)}/media-folders/${encodeURIComponent(folderId)}`,
+    {
+      method: "DELETE",
+      signal,
+    },
+  );
 }
 
 export async function listContentAssets(
@@ -1183,8 +1404,28 @@ export async function recordPublicationMetric(
   return result.data;
 }
 
+export async function updatePublicationMetric(
+  workspaceId: string,
+  publicationId: string,
+  snapshotId: string,
+  payload: UpdateMetricSnapshotPayload,
+  signal?: AbortSignal,
+): Promise<MetricSnapshot> {
+  await ensureCsrfCookie(signal);
+  const result = await apiRequest<ApiSuccess<MetricSnapshot>>(
+    `/workspaces/${encodeURIComponent(workspaceId)}/publications/${encodeURIComponent(publicationId)}/metrics/${encodeURIComponent(snapshotId)}`,
+    {
+      method: "PATCH",
+      body: payload,
+      signal,
+    },
+  );
+  return result.data;
+}
+
 export interface GetAnalyticsParams {
   platform?: Platform | "";
+  date_scope?: AnalyticsDateScope;
   from?: string;
   to?: string;
 }
@@ -1196,6 +1437,7 @@ export async function getWorkspaceAnalytics(
 ): Promise<AnalyticsData> {
   const query = buildQuery({
     platform: params.platform,
+    date_scope: params.date_scope,
     from: params.from,
     to: params.to,
   });
@@ -1205,4 +1447,33 @@ export async function getWorkspaceAnalytics(
     { signal },
   );
   return result.data;
+}
+
+export interface ListAnalyticsHistoryParams {
+  platform?: Platform | "";
+  publication_id?: string;
+  from?: string;
+  to?: string;
+  page?: number;
+  per_page?: number;
+}
+
+export async function listAnalyticsHistory(
+  workspaceId: string,
+  params: ListAnalyticsHistoryParams = {},
+  signal?: AbortSignal,
+): Promise<ApiListResponse<AnalyticsHistoryItem>> {
+  const query = buildQuery({
+    platform: params.platform,
+    publication_id: params.publication_id,
+    from: params.from,
+    to: params.to,
+    page: params.page,
+    per_page: params.per_page,
+  });
+
+  return apiRequest<ApiListResponse<AnalyticsHistoryItem>>(
+    `/workspaces/${encodeURIComponent(workspaceId)}/analytics/history${query}`,
+    { signal },
+  );
 }

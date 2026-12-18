@@ -332,13 +332,13 @@ export function WorkspaceShell({
     if (pathname.startsWith(mediaHref)) {
       return {
         breadcrumbs: [root, { label: "Pustaka Media" }],
-        subpageTitle: "Pustaka Media",
+        subpageTitle: null,
       };
     }
     if (pathname.startsWith(analyticsHref)) {
       return {
         breadcrumbs: [root, { label: "Analitik" }],
-        subpageTitle: "Analitik",
+        subpageTitle: null,
       };
     }
     if (pathname.startsWith(settingsHref)) {
@@ -352,7 +352,6 @@ export function WorkspaceShell({
       subpageTitle: null,
     };
   }, [
-    activeStageParam,
     activeTabParam,
     analyticsHref,
     calendarHref,
@@ -360,9 +359,11 @@ export function WorkspaceShell({
     ideasHref,
     isContentDetailRoute,
     isOverviewRoute,
+    isScriptDetailRoute,
     mediaHref,
     overviewHref,
     pathname,
+    scriptStudioHref,
     settingsHref,
     workspace.name,
   ]);
