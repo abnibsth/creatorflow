@@ -205,7 +205,7 @@ export function ReadyContentPanel({
                   {canEdit ? (
                     <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-border/70 pt-2">
                       <Link
-                        href={`/app/${workspaceId}/content/${item.id}?tab=script`}
+                        href={`/app/${workspaceId}/scripts/${item.id}`}
                         className="text-[11px] font-medium text-muted hover:text-ink"
                       >
                         Naskah

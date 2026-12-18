@@ -166,7 +166,7 @@ export function RecentContentsTable({
                   <td className="whitespace-nowrap px-5 py-3.5 text-right">
                     <div className="inline-flex items-center gap-3">
                       <Link
-                        href={`/app/${workspaceId}/content/${item.id}?tab=script`}
+                        href={`/app/${workspaceId}/scripts/${item.id}`}
                         prefetch={false}
                         className="inline-flex items-center gap-1.5 text-[13px] font-medium text-muted transition-colors hover:text-ink"
                       >

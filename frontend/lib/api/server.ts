@@ -18,6 +18,7 @@ import {
   type MeData,
   type PublicationItem,
   type ScriptDetail,
+  type ScriptListItem,
   type WorkspaceOverviewData,
   type WorkspaceSummary,
   isApiErrorEnvelope,
@@ -239,6 +240,15 @@ export async function getServerContent(
 ): Promise<ProbeResult<ContentItem>> {
   return serverApiGet<ContentItem>(
     `/workspaces/${encodeURIComponent(workspaceId)}/contents/${encodeURIComponent(contentId)}`,
+  );
+}
+
+export async function getServerScripts(
+  workspaceId: string,
+  query = "?page=1&per_page=100",
+): Promise<ProbeResult<ListProbeData<ScriptListItem>>> {
+  return serverApiGetList<ScriptListItem>(
+    `/workspaces/${encodeURIComponent(workspaceId)}/scripts${query}`,
   );
 }
 

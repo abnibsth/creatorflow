@@ -175,22 +175,21 @@ export function WorkspaceShell({
   const overviewHref = `/app/${workspace.id}/overview`;
   const ideasHref = `/app/${workspace.id}/ideas`;
   const contentHref = `/app/${workspace.id}/content`;
-  const scriptStudioHref = `/app/${workspace.id}/content?stage=scripting&view=list`;
+  const scriptStudioHref = `/app/${workspace.id}/scripts`;
   const calendarHref = `/app/${workspace.id}/calendar`;
   const mediaHref = `/app/${workspace.id}/media`;
   const analyticsHref = `/app/${workspace.id}/analytics`;
   const settingsHref = `/app/${workspace.id}/settings`;
 
-  const activeStageParam = searchParams.get("stage");
   const activeTabParam = searchParams.get("tab");
 
   const isOverviewRoute = pathname === overviewHref;
   const isContentDetailRoute = pathname.startsWith(`${contentHref}/`);
+  const isScriptDetailRoute = pathname.startsWith(`${scriptStudioHref}/`);
   const isScriptStudioActive =
-    (pathname === contentHref && activeStageParam === "scripting") ||
-    (isContentDetailRoute && activeTabParam === "script");
+    pathname === scriptStudioHref || isScriptDetailRoute;
   const isProductionActive =
-    (pathname === contentHref || isContentDetailRoute) && !isScriptStudioActive;
+    pathname === contentHref || isContentDetailRoute;
 
   // Consistent Indonesian navigation labels, exposing only implemented modules.
   const navGroups: NavGroup[] = [
@@ -289,6 +288,22 @@ export function WorkspaceShell({
         subpageTitle: null,
       };
     }
+    if (isScriptDetailRoute) {
+      return {
+        breadcrumbs: [
+          root,
+          { label: "Studio Naskah", href: scriptStudioHref },
+          { label: "Editor Naskah" },
+        ],
+        subpageTitle: null,
+      };
+    }
+    if (pathname === scriptStudioHref) {
+      return {
+        breadcrumbs: [root, { label: "Studio Naskah" }],
+        subpageTitle: null,
+      };
+    }
     if (isContentDetailRoute) {
       return {
         breadcrumbs: [
@@ -296,19 +311,13 @@ export function WorkspaceShell({
           { label: "Produksi", href: contentHref },
           {
             label:
-              activeTabParam === "script" ? "Studio Naskah" : "Detail Konten",
+              activeTabParam === "script" ? "Naskah & Scene" : "Detail Konten",
           },
         ],
         subpageTitle: null,
       };
     }
     if (pathname.startsWith(contentHref)) {
-      if (activeStageParam === "scripting") {
-        return {
-          breadcrumbs: [root, { label: "Studio Naskah" }],
-          subpageTitle: null,
-        };
-      }
       return {
         breadcrumbs: [root, { label: "Produksi" }],
         subpageTitle: null,

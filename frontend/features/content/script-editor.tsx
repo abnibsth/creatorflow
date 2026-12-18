@@ -1,10 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 
 import { AlertBanner } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { ExternalLinkIcon } from "@/components/ui/icons";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { TextareaField } from "@/components/ui/textarea";
 import { getContentScript, saveContentScript } from "@/lib/api/client";
@@ -17,9 +19,12 @@ import { formatDateTimeInTimezone } from "@/lib/production-meta";
 
 interface SceneDraft {
   clientKey: string;
+  title: string;
   narration: string;
   visual: string;
+  sfxNotes: string;
   durationText: string;
+  assetId: string | null;
 }
 
 interface ScriptDraft {
@@ -46,12 +51,15 @@ function toDraft(script: ScriptDetail): ScriptDraft {
     cta: script.cta ?? "",
     scenes: (script.scenes ?? []).map((scene, index) => ({
       clientKey: scene.id || `scene-${index}`,
+      title: scene.title ?? "",
       narration: scene.narration ?? "",
       visual: scene.visual ?? "",
+      sfxNotes: scene.sfx_notes ?? "",
       durationText:
         scene.duration_seconds !== null && scene.duration_seconds !== undefined
           ? String(scene.duration_seconds)
           : "",
+      assetId: scene.asset_id ?? null,
     })),
   };
 }
@@ -62,9 +70,12 @@ function serializeDraft(draft: ScriptDraft): string {
     body: draft.body,
     cta: draft.cta,
     scenes: draft.scenes.map((scene) => ({
+      title: scene.title,
       narration: scene.narration,
       visual: scene.visual,
+      sfxNotes: scene.sfxNotes,
       durationText: scene.durationText.trim(),
+      assetId: scene.assetId,
     })),
   });
 }
@@ -150,7 +161,15 @@ export function ScriptEditor({
       ...prev,
       scenes: [
         ...prev.scenes,
-        { clientKey: key, narration: "", visual: "", durationText: "" },
+        {
+          clientKey: key,
+          title: "",
+          narration: "",
+          visual: "",
+          sfxNotes: "",
+          durationText: "",
+          assetId: null,
+        },
       ],
     }));
   };
@@ -234,9 +253,12 @@ export function ScriptEditor({
       }
 
       scenesPayload.push({
+        title: scene.title,
         narration: scene.narration,
         visual: scene.visual,
+        sfx_notes: scene.sfxNotes,
         duration_seconds: durationSeconds,
+        asset_id: scene.assetId,
       });
     }
 
@@ -342,16 +364,25 @@ export function ScriptEditor({
           ) : null}
         </div>
 
-        {canEdit ? (
-          <Button
-            variant="primary"
-            size="sm"
-            disabled={saving || !isDirty}
-            onClick={() => void handleSave()}
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href={`/app/${workspaceId}/scripts/${contentId}`}
+            className="inline-flex h-8 items-center gap-1.5 rounded-[8px] border border-border bg-surface px-2.5 text-xs font-medium text-ink transition-colors hover:bg-canvas hover:text-app-accent"
           >
-            {saving ? "Menyimpan..." : "Simpan naskah"}
-          </Button>
-        ) : null}
+            <ExternalLinkIcon className="h-3.5 w-3.5" />
+            <span>Buka di Studio Naskah</span>
+          </Link>
+          {canEdit ? (
+            <Button
+              variant="primary"
+              size="sm"
+              disabled={saving || !isDirty}
+              onClick={() => void handleSave()}
+            >
+              {saving ? "Menyimpan..." : "Simpan naskah"}
+            </Button>
+          ) : null}
+        </div>
       </div>
 
       {saveFeedback ? (

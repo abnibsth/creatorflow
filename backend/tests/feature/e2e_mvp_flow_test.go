@@ -167,8 +167,15 @@ func TestFullMVPLifecycleEndToEnd(t *testing.T) {
 	}).AssertOK().AssertJSONPath("data.publication.version", 2)
 
 	// Advance clock to +40h: Shorts is overdue (still scheduled), TikTok is still upcoming.
+	// Traveling +40h also legitimately expires the 120-minute session cookie, so re-login as Creator A.
 	tOverdue := startNow.Add(40 * time.Hour)
 	client.TravelTo(tOverdue)
+
+	browserA.GetJSON("/api/v1/me").AssertStatus(http.StatusUnauthorized)
+	browserA.PostJSON("/api/v1/auth/login", map[string]any{
+		"email":    "rama.e2e@example.com",
+		"password": "PasswordRama123!",
+	}).AssertOK()
 
 	browserA.GetJSON(wsBase+"/calendar?from=2026-12-20&to=2026-12-31").
 		AssertOK().

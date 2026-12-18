@@ -555,20 +555,16 @@ export function ProductionBoard({
     filters.deadline !== "" ||
     filters.archived !== "false";
 
-  const isScriptStudioFocus = filters.stage === "scripting";
-
   return (
     <div className="min-w-0 space-y-5">
       {/* Compact Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
           <h1 className="text-[26px] font-semibold leading-tight tracking-[-0.02em] text-ink sm:text-[28px]">
-            {isScriptStudioFocus ? "Studio Naskah" : "Produksi Konten"}
+            Produksi Konten
           </h1>
           <p className="mt-1 text-sm text-muted">
-            {isScriptStudioFocus
-              ? "Fokus menulis hook, narasi, dan adegan untuk konten yang sedang masuk tahap Naskah."
-              : "Kelola alur kerja konten dari Draft hingga Siap terbit, lengkap dengan checklist, naskah, dan media."}
+            Kelola alur kerja konten dari Draft hingga Siap terbit, lengkap dengan checklist, naskah, dan media.
           </p>
         </div>
 

@@ -374,8 +374,8 @@ export function OnboardingBanner({
       done: onboarding.has_script,
       actionLabel: "Tulis naskah",
       href: firstContentId
-        ? `/app/${workspaceId}/content/${firstContentId}?tab=script`
-        : `/app/${workspaceId}/content?stage=scripting&view=list`,
+        ? `/app/${workspaceId}/scripts/${firstContentId}`
+        : `/app/${workspaceId}/scripts`,
     },
     {
       id: "content",

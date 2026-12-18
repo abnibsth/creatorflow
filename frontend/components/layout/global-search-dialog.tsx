@@ -258,10 +258,9 @@ function GlobalSearchInner({
         group: "Navigasi",
         label: "Studio Naskah",
         meta: "Studio",
-        keywords: "studio naskah script hook scene cta",
+        keywords: "studio naskah script storyboard hook scene cta",
         icon: <FileTextIcon className="h-[18px] w-[18px] text-muted" />,
-        run: () =>
-          navigate(`/app/${workspaceId}/content?stage=scripting&view=list`),
+        run: () => navigate(`/app/${workspaceId}/scripts`),
       },
       {
         id: "nav-media",

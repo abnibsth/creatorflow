@@ -138,6 +138,7 @@ func API(route *routing.Router, cfg *config.Config) {
 				Name("api.contents.reopen")
 
 			// Script, checklist, and content activity
+			route.Get("/scripts", scripts.Index).Name("api.scripts.index")
 			route.Get("/contents/{content}/script", scripts.Show).
 				Where("content", routing.UUID).
 				Name("api.scripts.show")

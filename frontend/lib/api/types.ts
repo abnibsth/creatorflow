@@ -363,21 +363,59 @@ export interface ChecklistItem {
   updated_at: string;
 }
 
+export type ScriptStatus = "empty" | "drafting" | "in_production" | "ready";
+
+export type ScriptSortOption =
+  | "updated_desc"
+  | "created_desc"
+  | "title_asc"
+  | "duration_desc";
+
+export interface ScriptListItem {
+  content_id: string;
+  workspace_id: string;
+  idea_id: string | null;
+  title: string;
+  format: ContentFormat;
+  category: IdeaCategory;
+  stage: ContentStage;
+  platforms: Platform[];
+  content_version: number;
+  content_created_at: string;
+  content_updated_at: string;
+  script_id: string | null;
+  script_version: number;
+  script_updated_at: string | null;
+  last_modified_at: string;
+  has_script: boolean;
+  script_status: ScriptStatus;
+  hook_preview: string;
+  word_count: number;
+  scene_count: number;
+  storyboard_duration_seconds: number;
+}
+
 export interface ScriptScene {
   id: string;
   script_id: string;
   position: number;
+  title?: string;
   narration: string;
   visual: string;
+  sfx_notes?: string;
   duration_seconds: number | null;
+  asset_id?: string | null;
   created_at: string;
   updated_at: string;
 }
 
 export interface ScriptSceneInput {
+  title?: string;
   narration: string;
   visual: string;
+  sfx_notes?: string;
   duration_seconds: number | null;
+  asset_id?: string | null;
 }
 
 export interface ScriptDetail {

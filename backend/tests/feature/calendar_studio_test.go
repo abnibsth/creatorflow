@@ -130,8 +130,8 @@ func TestCalendarStudioBatchMultiPlatformDuplicateGuardOverdueThumbnailsAndNotes
 		AssertJSONPath("data.thumbnail_asset_id", assetID)
 
 	// Atomic multi-platform batch schedule with platform-specific times, date overrides, and notes.
-	tiktokAt := baseNow.Add(26 * time.Hour)  // 2026-12-21T10:00:00Z
-	shortsAt := baseNow.Add(52 * time.Hour)  // 2026-12-22T12:00:00Z
+	tiktokAt := baseNow.Add(26 * time.Hour) // 2026-12-21T10:00:00Z
+	shortsAt := baseNow.Add(52 * time.Hour) // 2026-12-22T12:00:00Z
 
 	type batchEnvelope struct {
 		Data struct {

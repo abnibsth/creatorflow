@@ -49,6 +49,9 @@ import {
   type SaveScriptPayload,
   type SchedulePublicationPayload,
   type ScriptDetail,
+  type ScriptListItem,
+  type ScriptSortOption,
+  type ScriptStatus,
   type UpdateContentPayload,
   type UpdateIdeaPayload,
   type UpdatePublicationPayload,
@@ -619,6 +622,35 @@ export async function reopenContent(
 }
 
 // --- Script, Checklist, Activity API ---
+
+export interface ListScriptsParams {
+  q?: string;
+  status?: ScriptStatus | "all" | "";
+  platform?: Platform | "";
+  sort?: ScriptSortOption;
+  page?: number;
+  per_page?: number;
+}
+
+export async function listScripts(
+  workspaceId: string,
+  params: ListScriptsParams = {},
+  signal?: AbortSignal,
+): Promise<ApiListResponse<ScriptListItem>> {
+  const query = buildQuery({
+    q: params.q,
+    status: params.status,
+    platform: params.platform,
+    sort: params.sort,
+    page: params.page,
+    per_page: params.per_page,
+  });
+
+  return apiRequest<ApiListResponse<ScriptListItem>>(
+    `/workspaces/${encodeURIComponent(workspaceId)}/scripts${query}`,
+    { signal },
+  );
+}
 
 export async function getContentScript(
   workspaceId: string,

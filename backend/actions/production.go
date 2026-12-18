@@ -538,9 +538,12 @@ func ReopenContent(
 }
 
 type ScriptSceneInput struct {
+	Title           string
 	Narration       string
 	Visual          string
+	SFXNotes        string
 	DurationSeconds *int
+	AssetID         *uuid.UUID
 }
 
 type SaveScriptInput struct {
@@ -653,6 +656,46 @@ func SaveScript(
 			script.UpdatedAt = now
 		}
 
+		// Validate that every scene asset_id belongs to this workspace and is not deleted.
+		assetSet := make(map[uuid.UUID]struct{})
+		var uniqueAssetIDs []uuid.UUID
+		for _, sceneInput := range input.Scenes {
+			if sceneInput.AssetID != nil {
+				if _, seen := assetSet[*sceneInput.AssetID]; !seen {
+					assetSet[*sceneInput.AssetID] = struct{}{}
+					uniqueAssetIDs = append(uniqueAssetIDs, *sceneInput.AssetID)
+				}
+			}
+		}
+		if len(uniqueAssetIDs) > 0 {
+			foundIDs, err := db.Table("assets").
+				WhereEq("workspace_id", workspaceID).
+				WhereNull("deleted_at").
+				WhereIn("id", uniqueAssetIDs).
+				Pluck[uuid.UUID](ctx, "id")
+			if err != nil {
+				return fmt.Errorf("validating scene assets: %w", err)
+			}
+			validSet := make(map[uuid.UUID]struct{}, len(foundIDs))
+			for _, id := range foundIDs {
+				validSet[id] = struct{}{}
+			}
+			for idx, sceneInput := range input.Scenes {
+				if sceneInput.AssetID != nil {
+					if _, ok := validSet[*sceneInput.AssetID]; !ok {
+						return &api.Error{
+							Status:  http.StatusUnprocessableEntity,
+							Code:    "VALIDATION_ERROR",
+							Message: "Aset media pada salah satu scene tidak ditemukan di workspace ini.",
+							Fields: map[string][]string{
+								fmt.Sprintf("scenes.%d.asset_id", idx): {"Aset media tidak ditemukan atau sudah dihapus."},
+							},
+						}
+					}
+				}
+			}
+		}
+
 		if _, err := db.Exec(ctx, "delete from script_scenes where script_id = ?", script.ID); err != nil {
 			return fmt.Errorf("clearing script scenes: %w", err)
 		}
@@ -662,9 +705,12 @@ func SaveScript(
 			scene := models.ScriptScene{
 				ScriptID:        script.ID,
 				Position:        idx + 1,
+				Title:           strings.TrimSpace(sceneInput.Title),
 				Narration:       sceneInput.Narration,
 				Visual:          sceneInput.Visual,
+				SFXNotes:        strings.TrimSpace(sceneInput.SFXNotes),
 				DurationSeconds: sceneInput.DurationSeconds,
+				AssetID:         sceneInput.AssetID,
 			}
 			if err := model.Create(ctx, &scene); err != nil {
 				return fmt.Errorf("creating script scene %d: %w", idx+1, err)

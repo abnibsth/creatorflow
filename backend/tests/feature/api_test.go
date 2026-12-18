@@ -1,15 +1,21 @@
 package feature_test
 
 import (
+	"net/http"
 	"testing"
-
-	laravel "go.laravel.com"
 
 	"app/tests"
 )
 
-func TestTheAPIReportsLaravelsVersion(t *testing.T) {
+func TestLegacyVersionEndpointIsDisabledAndHealthLiveResponds(t *testing.T) {
 	client := tests.New(t)
 
-	client.GetJSON("/api/version").AssertOK().AssertJSON(map[string]string{"laravel": laravel.Version})
+	client.GetJSON("/api/version").
+		AssertStatus(http.StatusNotFound).
+		AssertJSONPath("error.code", "NOT_FOUND")
+
+	client.GetJSON("/api/v1/health/live").
+		AssertOK().
+		AssertJSONPath("data.status", "ok").
+		AssertJSONPath("data.service", "creatorflow-api")
 }

@@ -341,7 +341,7 @@ function PublicationDetailDrawerBody({
                     <span>Produksi</span>
                   </Link>
                   <Link
-                    href={`/app/${workspaceId}/content/${item.content_id}?tab=script`}
+                    href={`/app/${workspaceId}/scripts/${item.content_id}`}
                     className="inline-flex h-7 items-center gap-1 rounded-[7px] border border-border bg-surface px-2.5 text-xs font-medium text-ink transition-colors hover:border-app-accent/40 hover:text-app-accent"
                   >
                     <FileTextIcon className="h-3.5 w-3.5" />
