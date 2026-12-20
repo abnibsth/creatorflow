@@ -525,9 +525,12 @@
     - `frontend/features/content/content-detail-drawer.tsx`: Memisahkan `fetchAllData` dari `loadAll` sehingga `useEffect` awal tidak memanggil `setLoading(true)` secara sinkron (`react-hooks/set-state-in-effect`).
     - `frontend/features/ideas/idea-discovery-modal.tsx`: Menjalankan fetch rekomendasi awal di `useEffect` langsung melalui promise `.then/.catch/.finally` tanpa memanggil `setLoading(true)` sinkron (`react-hooks/set-state-in-effect`).
     - `frontend/features/media/upload-media-modal.tsx`: Menghapus akses `previewUrlsRef.current` dari initializer `useState` dan memindahkan registrasi object URL ke `useEffect` (`react-hooks/refs`).
+  - Frontend TypeScript (`tsc --noEmit` — 2 error pada run `#5`, sementara Backend Laravel Go & ESLint sudah 100% hijau):
+    - `frontend/app/app/[workspaceId]/media/page.tsx`: Menormalisasi `storage` menjadi `AssetStorageSnapshot` eksplisit dengan default `max_file_bytes: 104857600` (`TS2322`).
+    - `frontend/app/app/[workspaceId]/page.tsx`: Memberi return type `: Promise<never>` dan `return redirect(...)` pada `RedirectToOverview` agar valid sebagai komponen JSX async di React 19 (`TS2786`).
 - **Verification status:**
-  - Menunggu verifikasi lokal (`go test ./...`, `npm run lint`, `npm run typecheck`, `npm run build`) dan re-run GitHub Actions setelah push.
-- **Suggested commit:** `fix(ci): resolve analytics fixture format and frontend ESLint React Compiler errors`
+  - GitHub Actions run `#5` mengonfirmasi `Backend (Laravel Go)` ✅ lolos penuh (39s) dan `Frontend -> Run ESLint` ✅ lolos penuh (12s). Menunggu verifikasi `npm run typecheck` + `npm run build` lokal dan push untuk CI hijau penuh.
+- **Suggested commit:** `fix(frontend): resolve TypeScript errors in media storage snapshot and workspace redirect`
 
 ## Log template (append per slice)
 - Date / phase / task:

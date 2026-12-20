@@ -10,6 +10,7 @@ import {
   getServerWorkspace,
   getServerWorkspaceOverview,
 } from "@/lib/api/server";
+import type { AssetStorageSnapshot } from "@/lib/api/types";
 
 export const metadata: Metadata = {
   title: "Pustaka Media",
@@ -63,10 +64,10 @@ async function MediaPageContent({
     );
   }
 
-  const storage = overview.data?.storage ?? {
-    used_bytes: 0,
-    quota_bytes: 1073741824,
-    max_file_bytes: 104857600,
+  const storage: AssetStorageSnapshot = {
+    used_bytes: overview.data?.storage.used_bytes ?? 0,
+    quota_bytes: overview.data?.storage.quota_bytes ?? 1073741824,
+    max_file_bytes: overview.data?.storage.max_file_bytes ?? 104857600,
   };
 
   return (

@@ -5,9 +5,9 @@ async function RedirectToOverview({
   params,
 }: {
   params: Promise<{ workspaceId: string }>;
-}) {
+}): Promise<never> {
   const { workspaceId } = await params;
-  redirect(`/app/${workspaceId}/overview`);
+  return redirect(`/app/${workspaceId}/overview`);
 }
 
 export default function WorkspaceIndexPage({
