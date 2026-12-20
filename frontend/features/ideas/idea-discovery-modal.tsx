@@ -161,19 +161,39 @@ function IdeaDiscoveryModalBody({
 
   useEffect(() => {
     const controller = new AbortController();
-    void runSearch(
-      {
-        niche: "all",
-        platform: "all",
-        style: "all",
-        duration: "all",
-        topic: "",
-        audience: "",
-      },
-      controller.signal,
-    );
+    void getIdeaRecommendations(workspaceId, { limit: 6 }, controller.signal)
+      .then((res) => {
+        if (controller.signal.aborted) {
+          return;
+        }
+        setResults(res.items);
+        setTotalAvailable(res.total_available);
+        if (res.source_label) {
+          setSourceLabel(res.source_label);
+        }
+        setError(null);
+      })
+      .catch((err) => {
+        if (controller.signal.aborted) {
+          return;
+        }
+        if (err instanceof ApiClientError) {
+          setError(
+            err.status === 404
+              ? "Endpoint rekomendasi belum aktif di server backend. Jalankan migrasi dan mulai ulang Laravel Go."
+              : err.message,
+          );
+        } else {
+          setError("Gagal memuat rekomendasi ide. Silakan coba lagi.");
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      });
     return () => controller.abort();
-  }, [runSearch]);
+  }, [workspaceId]);
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();

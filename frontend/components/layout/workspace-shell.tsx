@@ -267,10 +267,10 @@ export function WorkspaceShell({
     },
   ];
 
-  const { breadcrumbs, subpageTitle } = useMemo<{
+  const { breadcrumbs, subpageTitle } = ((): {
     breadcrumbs: BreadcrumbSegment[];
     subpageTitle: string | null;
-  }>(() => {
+  } => {
     const root: BreadcrumbSegment = {
       label: workspace.name,
       href: overviewHref,
@@ -351,22 +351,7 @@ export function WorkspaceShell({
       breadcrumbs: [root, { label: "Ringkasan" }],
       subpageTitle: null,
     };
-  }, [
-    activeTabParam,
-    analyticsHref,
-    calendarHref,
-    contentHref,
-    ideasHref,
-    isContentDetailRoute,
-    isOverviewRoute,
-    isScriptDetailRoute,
-    mediaHref,
-    overviewHref,
-    pathname,
-    scriptStudioHref,
-    settingsHref,
-    workspace.name,
-  ]);
+  })();
 
   const handleLogout = async () => {
     setLogoutError(null);

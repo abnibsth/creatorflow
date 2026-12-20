@@ -64,12 +64,14 @@ function PublicationDetailDrawerBody({
   item: CalendarPublicationItem;
 }) {
   const titleId = useId();
-  const initialScheduledLocal = item.scheduled_at
-    ? isoToLocalDateTimeInput(item.scheduled_at, timezone)
-    : isoToLocalDateTimeInput(
-        new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
-        timezone,
-      );
+  const [initialScheduledLocal] = useState(() =>
+    item.scheduled_at
+      ? isoToLocalDateTimeInput(item.scheduled_at, timezone)
+      : isoToLocalDateTimeInput(
+          new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+          timezone,
+        ),
+  );
 
   const [activeTab, setActiveTab] = useState<DrawerActionTab>("reschedule");
   const [thumbBroken, setThumbBroken] = useState(false);

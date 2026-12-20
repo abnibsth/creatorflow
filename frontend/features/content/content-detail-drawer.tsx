@@ -190,6 +190,19 @@ function ContentDetailDrawerInner({
     [workspace.timezone],
   );
 
+  const fetchAllData = useCallback(
+    (signal?: AbortSignal) =>
+      Promise.all([
+        getContent(workspace.id, contentId, signal),
+        getContentScript(workspace.id, contentId, signal),
+        listChecklistItems(workspace.id, contentId, signal),
+        listContentAssets(workspace.id, contentId, signal),
+        listContentPublications(workspace.id, contentId, signal),
+        listContentActivity(workspace.id, contentId, signal),
+      ]),
+    [workspace.id, contentId],
+  );
+
   const loadAll = useCallback(
     async (signal?: AbortSignal) => {
       setLoading(true);
@@ -202,14 +215,7 @@ function ContentDetailDrawerInner({
           latestAssets,
           latestPubs,
           latestActivity,
-        ] = await Promise.all([
-          getContent(workspace.id, contentId, signal),
-          getContentScript(workspace.id, contentId, signal),
-          listChecklistItems(workspace.id, contentId, signal),
-          listContentAssets(workspace.id, contentId, signal),
-          listContentPublications(workspace.id, contentId, signal),
-          listContentActivity(workspace.id, contentId, signal),
-        ]);
+        ] = await fetchAllData(signal);
         if (signal?.aborted) {
           return;
         }
@@ -235,14 +241,51 @@ function ContentDetailDrawerInner({
         }
       }
     },
-    [workspace.id, contentId, hydrateMeta, onContentMutated],
+    [fetchAllData, hydrateMeta, onContentMutated],
   );
 
   useEffect(() => {
     const controller = new AbortController();
-    void loadAll(controller.signal);
+    void fetchAllData(controller.signal)
+      .then(
+        ([
+          latestContent,
+          latestScript,
+          latestChecklist,
+          latestAssets,
+          latestPubs,
+          latestActivity,
+        ]) => {
+          if (controller.signal.aborted) {
+            return;
+          }
+          hydrateMeta(latestContent);
+          setScript(latestScript);
+          setChecklist(latestChecklist);
+          setAssets(latestAssets);
+          setPublications(latestPubs);
+          setActivity(latestActivity);
+          setLoadError(null);
+          onContentMutated(latestContent);
+        },
+      )
+      .catch((err) => {
+        if (controller.signal.aborted) {
+          return;
+        }
+        setLoadError(
+          err instanceof ApiClientError
+            ? err.message
+            : "Gagal memuat detail konten dari server.",
+        );
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      });
     return () => controller.abort();
-  }, [loadAll]);
+  }, [fetchAllData, hydrateMeta, onContentMutated]);
 
   const requestClose = useCallback(() => {
     if (scriptDirty) {

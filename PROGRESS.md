@@ -512,6 +512,23 @@
   - Jalankan `go test ./tests/feature -run TestAnalytics`, `npm run lint`, `npx tsc --noEmit`, dan `npm run build` di Windows PowerShell, lalu verifikasi halaman `/analytics` pada `1440px` & `360px` (uji juga di jendela Incognito tanpa ekstensi untuk memastikan 0 Next.js dev issues).
   - Suggested commit (commit hanya jika diminta): `polish: refine Analytics empty gridlines, horizontal platform bars, tooltips, and Indonesian copy`
 
+### 2026-12-20 — Fix GitHub Actions CI Failures (Backend Test & Frontend ESLint)
+- **Scope and acceptance IDs:**
+  - Memperbaiki kegagalan CI GitHub Actions run `#4` pada job `Backend (Laravel Go)` (`go test -race ./...`) dan `Frontend (Next.js)` (`npm run lint`).
+- **Root causes & files changed:**
+  - Backend:
+    - `backend/tests/feature/analytics_studio_test.go`: Mengganti `"format": "tutorial"` (tidak termasuk enum `ContentFormat` valid) menjadi `"format": "education"` pada `TestAnalyticsPopulatedMultiPlatformFixture`.
+  - Frontend ESLint (7 error React Compiler / React 19 hooks rules, 0 warning):
+    - `frontend/components/layout/workspace-shell.tsx`: Menghapus `useMemo` manual yang memicu `react-hooks/preserve-manual-memoization` pada komputasi breadcrumb ringan.
+    - `frontend/components/system/connectivity-panel.tsx`: Mengekstrak helper async murni `fetchDiagnostics` di luar komponen agar `useEffect` hanya memanggil `setState` di dalam callback `.then(...)` (`react-hooks/set-state-in-effect`).
+    - `frontend/features/calendar/publication-detail-drawer.tsx`: Memindahkan panggilan `Date.now()` ke dalam lazy initializer `useState(() => ...)` untuk `initialScheduledLocal` (`react-hooks/purity`).
+    - `frontend/features/content/content-detail-drawer.tsx`: Memisahkan `fetchAllData` dari `loadAll` sehingga `useEffect` awal tidak memanggil `setLoading(true)` secara sinkron (`react-hooks/set-state-in-effect`).
+    - `frontend/features/ideas/idea-discovery-modal.tsx`: Menjalankan fetch rekomendasi awal di `useEffect` langsung melalui promise `.then/.catch/.finally` tanpa memanggil `setLoading(true)` sinkron (`react-hooks/set-state-in-effect`).
+    - `frontend/features/media/upload-media-modal.tsx`: Menghapus akses `previewUrlsRef.current` dari initializer `useState` dan memindahkan registrasi object URL ke `useEffect` (`react-hooks/refs`).
+- **Verification status:**
+  - Menunggu verifikasi lokal (`go test ./...`, `npm run lint`, `npm run typecheck`, `npm run build`) dan re-run GitHub Actions setelah push.
+- **Suggested commit:** `fix(ci): resolve analytics fixture format and frontend ESLint React Compiler errors`
+
 ## Log template (append per slice)
 - Date / phase / task:
 - Scope and acceptance IDs:

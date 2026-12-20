@@ -280,7 +280,7 @@ func TestAnalyticsPopulatedMultiPlatformFixture(t *testing.T) {
 
 	contentID := browser.PostJSON(wsBase+"/contents", map[string]any{
 		"title":  "Episode 1: Alur Produksi Konten Mingguan",
-		"format": "tutorial",
+		"format": "education",
 	}).AssertCreated().JSON[idEnvelope]().Data.ID
 
 	cURL := fmt.Sprintf("%s/contents/%s", wsBase, contentID)

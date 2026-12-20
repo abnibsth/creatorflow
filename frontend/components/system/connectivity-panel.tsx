@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -75,6 +75,29 @@ async function runSingleCheck<T>(
   }
 }
 
+async function fetchDiagnostics(
+  signal: AbortSignal,
+): Promise<DiagnosticsState> {
+  const [live, ready, csrf] = await Promise.all([
+    runSingleCheck(() => getHealthLive(signal)),
+    runSingleCheck(() => getHealthReady(signal)),
+    runSingleCheck(() => initCsrfSession(signal)),
+  ]);
+
+  return {
+    phase: "done",
+    live,
+    ready,
+    csrf,
+    xsrfCookiePresent: hasXsrfCookie(),
+    checkedAt: new Date().toLocaleTimeString("id-ID", {
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+    }),
+  };
+}
+
 export function ConnectivityPanel() {
   const [state, setState] = useState<DiagnosticsState>({
     phase: "loading",
@@ -87,40 +110,19 @@ export function ConnectivityPanel() {
 
   const controllerRef = useRef<AbortController | null>(null);
 
-  const executeChecks = useCallback(async (signal: AbortSignal) => {
-    const [live, ready, csrf] = await Promise.all([
-      runSingleCheck(() => getHealthLive(signal)),
-      runSingleCheck(() => getHealthReady(signal)),
-      runSingleCheck(() => initCsrfSession(signal)),
-    ]);
-
-    if (signal.aborted) {
-      return;
-    }
-
-    setState({
-      phase: "done",
-      live,
-      ready,
-      csrf,
-      xsrfCookiePresent: hasXsrfCookie(),
-      checkedAt: new Date().toLocaleTimeString("id-ID", {
-        hour: "2-digit",
-        minute: "2-digit",
-        second: "2-digit",
-      }),
-    });
-  }, []);
-
   useEffect(() => {
     const controller = new AbortController();
     controllerRef.current = controller;
-    void executeChecks(controller.signal);
+    void fetchDiagnostics(controller.signal).then((nextState) => {
+      if (!controller.signal.aborted) {
+        setState(nextState);
+      }
+    });
 
     return () => {
       controller.abort();
     };
-  }, [executeChecks]);
+  }, []);
 
   const handleRefresh = () => {
     controllerRef.current?.abort();
@@ -132,7 +134,11 @@ export function ConnectivityPanel() {
       phase: "loading",
     }));
 
-    void executeChecks(controller.signal);
+    void fetchDiagnostics(controller.signal).then((nextState) => {
+      if (!controller.signal.aborted) {
+        setState(nextState);
+      }
+    });
   };
 
   const allHealthy =

@@ -125,21 +125,18 @@ export function UploadMediaModal({
   const [isRunning, setIsRunning] = useState(false);
   const [uploadedTotal, setUploadedTotal] = useState(0);
 
-  const [queue, setQueue] = useState<QueuedUploadItem[]>(() => {
-    const created = createQueuedItems(initialFiles, storage.max_file_bytes);
-    for (const item of created) {
-      if (item.previewUrl) {
-        previewUrlsRef.current.add(item.previewUrl);
-      }
-    }
-    return created;
-  });
+  const [queue, setQueue] = useState<QueuedUploadItem[]>(() =>
+    createQueuedItems(initialFiles, storage.max_file_bytes),
+  );
 
-  // Probe real local metadata asynchronously for initial dropped files.
+  // Register object URLs for cleanup and probe real local metadata asynchronously.
   const probedIdsRef = useRef<Set<string>>(new Set());
   useEffect(() => {
     let active = true;
     for (const item of queue) {
+      if (item.previewUrl) {
+        previewUrlsRef.current.add(item.previewUrl);
+      }
       if (probedIdsRef.current.has(item.id)) continue;
       probedIdsRef.current.add(item.id);
       void probeLocalMediaMetadata(item.file).then((meta) => {
