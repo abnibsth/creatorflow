@@ -256,7 +256,7 @@ export function PublicationAnalyticsDrawer({
                 onClick={() => onRecordNew(publication)}
               >
                 <PlusIcon className="h-4 w-4" />
-                Catat snapshot
+                Catat metrik
               </Button>
             ) : null}
             <Link
@@ -346,17 +346,17 @@ export function PublicationAnalyticsDrawer({
           <section className="space-y-2.5">
             <div className="flex items-center justify-between">
               <h3 className="text-xs font-semibold uppercase tracking-wider text-muted">
-                Riwayat snapshot manual ({snapshots.length})
+                Riwayat pencatatan manual ({snapshots.length})
               </h3>
             </div>
 
             {error ? <AlertBanner tone="danger" message={error} /> : null}
 
             {loading ? (
-              <p className="py-4 text-xs text-muted">Memuat riwayat snapshot...</p>
+              <p className="py-4 text-xs text-muted">Memuat riwayat pencatatan...</p>
             ) : snapshots.length === 0 ? (
-              <p className="rounded-[10px] border border-dashed border-border bg-canvas/50 px-4 py-6 text-center text-xs text-muted">
-                Belum ada snapshot metrik untuk publikasi ini.
+              <p className="py-5 text-center text-xs text-muted">
+                Belum ada pencatatan metrik untuk publikasi ini.
               </p>
             ) : (
               <ul className="space-y-2">

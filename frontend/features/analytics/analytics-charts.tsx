@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
-import { InfoIcon, TrendingUpIcon } from "@/components/ui/icons";
+import { Button } from "@/components/ui/button";
+import { InfoIcon, PlusIcon } from "@/components/ui/icons";
 import type {
   AnalyticsSeriesPoint,
   MetricSnapshot,
@@ -26,11 +27,77 @@ import {
 } from "./analytics-utils";
 import { PlatformGlyph } from "@/features/calendar/platform-badge";
 
+export function InfoTooltip({
+  label,
+  content,
+}: {
+  label: string;
+  content: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const tooltipId = useId();
+  const containerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onOutside = (event: MouseEvent) => {
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(event.target as Node)
+      ) {
+        setOpen(false);
+      }
+    };
+    const onEsc = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    window.addEventListener("mousedown", onOutside);
+    window.addEventListener("keydown", onEsc);
+    return () => {
+      window.removeEventListener("mousedown", onOutside);
+      window.removeEventListener("keydown", onEsc);
+    };
+  }, [open]);
+
+  return (
+    <div ref={containerRef} className="relative inline-flex items-center">
+      <button
+        type="button"
+        aria-label={label}
+        aria-expanded={open}
+        aria-describedby={open ? tooltipId : undefined}
+        onClick={() => setOpen((v) => !v)}
+        onMouseEnter={() => setOpen(true)}
+        onMouseLeave={() => setOpen(false)}
+        onFocus={() => setOpen(true)}
+        onBlur={() => setOpen(false)}
+        className="inline-flex h-6 w-6 items-center justify-center rounded-full text-muted transition-colors hover:bg-canvas hover:text-ink focus:outline-none focus:ring-2 focus:ring-app-accent/40 cursor-pointer"
+      >
+        <InfoIcon className="h-3.5 w-3.5" />
+      </button>
+      {open ? (
+        <div
+          id={tooltipId}
+          role="tooltip"
+          className="absolute top-7 left-0 z-30 w-64 rounded-[10px] border border-border bg-surface p-2.5 text-xs font-normal leading-relaxed text-muted shadow-[0_8px_24px_rgba(20,23,25,0.12)] sm:w-72"
+        >
+          {content}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 interface PerformanceLineChartProps {
   series: AnalyticsSeriesPoint[];
   metricKey: AnalyticsMetricKey;
   onMetricChange: (next: AnalyticsMetricKey) => void;
   truncated?: boolean;
+  hasAnyPublished?: boolean;
+  hasFilter?: boolean;
+  canEdit?: boolean;
+  onRecordMetric?: () => void;
+  onResetFilters?: () => void;
 }
 
 export function PerformanceLineChart({
@@ -38,8 +105,18 @@ export function PerformanceLineChart({
   metricKey,
   onMetricChange,
   truncated = false,
+  hasAnyPublished = true,
+  hasFilter = false,
+  canEdit = false,
+  onRecordMetric,
+  onResetFilters,
 }: PerformanceLineChartProps) {
-  const [activeIndex, setActiveIndex] = useState<number | null>(null);
+  const [hoverState, setHoverState] = useState<{
+    metricKey: AnalyticsMetricKey;
+    index: number;
+  } | null>(null);
+  const activeIndex =
+    hoverState && hoverState.metricKey === metricKey ? hoverState.index : null;
 
   const validPoints = series
     .map((point) => {
@@ -105,28 +182,26 @@ export function PerformanceLineChart({
 
   return (
     <section className="rounded-[12px] border border-border bg-surface p-4 sm:p-5">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-[15px] font-semibold text-ink sm:text-[16px]">
-              Perkembangan {ANALYTICS_METRIC_LABELS[metricKey]}
-            </h2>
-            {hasDatasetShift ? (
-              <span
-                title="Beberapa titik mencerminkan jumlah publikasi yang berbeda karena konten baru mulai tercatat."
-                className="inline-flex items-center gap-1 rounded-full bg-lime/35 px-2 py-0.5 text-[11px] font-medium text-ink"
-              >
-                <InfoIcon className="h-3 w-3" />
-                Cakupan berubah
-              </span>
-            ) : null}
-          </div>
-          <p className="mt-0.5 text-xs text-muted">
-            Berdasarkan tanggal observasi manual nyata (total kumulatif terbaru per publikasi, tanpa interpolasi harian).
-          </p>
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+          <h2 className="text-[15px] font-semibold text-ink sm:text-[16px]">
+            Perkembangan {ANALYTICS_METRIC_LABELS[metricKey]}
+          </h2>
+          <InfoTooltip
+            label="Penjelasan perhitungan grafik"
+            content="Grafik menampilkan total kumulatif terbaru per publikasi pada setiap tanggal pencatatan aktual tanpa interpolasi harian."
+          />
+          {hasDatasetShift ? (
+            <span
+              title="Beberapa titik mencerminkan jumlah publikasi yang berbeda karena konten baru mulai tercatat."
+              className="inline-flex items-center gap-1 rounded-full bg-lime/35 px-2 py-0.5 text-[11px] font-medium text-ink"
+            >
+              Cakupan berubah
+            </span>
+          ) : null}
         </div>
 
-        {/* Metric selector pills */}
+        {/* Synchronized metric selector pills (synced with KPI cards) */}
         <div
           role="tablist"
           aria-label="Pilih metrik grafik"
@@ -142,7 +217,7 @@ export function PerformanceLineChart({
                 aria-selected={active}
                 onClick={() => {
                   onMetricChange(opt.key);
-                  setActiveIndex(null);
+                  setHoverState(null);
                 }}
                 className={`min-h-8 shrink-0 rounded-[7px] px-2.5 text-xs font-medium transition-colors cursor-pointer ${
                   active
@@ -159,20 +234,56 @@ export function PerformanceLineChart({
 
       {truncated ? (
         <p className="mt-3 rounded-[8px] border border-warning/30 bg-warning/5 px-3 py-2 text-xs text-ink">
-          Menampilkan 5.000 snapshot terbaru. Gunakan filter rentang tanggal untuk melihat histori lebih spesifik.
+          Menampilkan 5.000 pencatatan terbaru. Gunakan filter rentang tanggal untuk melihat histori lebih spesifik.
         </p>
       ) : null}
 
-      <div className="mt-4">
+      <div className="mt-3.5">
         {validPoints.length === 0 ? (
-          <div className="flex flex-col items-center justify-center rounded-[10px] border border-dashed border-border bg-canvas/50 px-4 py-10 text-center">
-            <TrendingUpIcon className="h-5 w-5 text-muted" />
-            <p className="mt-2 text-sm font-medium text-ink">
-              Belum ada data {ANALYTICS_METRIC_LABELS[metricKey].toLowerCase()} pada cakupan ini
-            </p>
-            <p className="mt-1 max-w-md text-xs text-muted">
-              Catat snapshot metrik manual untuk melihat grafik perkembangan aktual dari waktu ke waktu.
-            </p>
+          <div className="relative flex h-[156px] w-full items-center justify-center overflow-hidden">
+            {/* Subtle horizontal gridlines only — zero fake points, numerical axes, or trend lines */}
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 760 156"
+              preserveAspectRatio="none"
+              className="pointer-events-none absolute inset-0 h-full w-full"
+            >
+              <line x1="0" x2="760" y1="24" y2="24" stroke="#E5E7EB" strokeOpacity="0.85" strokeDasharray="3 5" />
+              <line x1="0" x2="760" y1="64" y2="64" stroke="#E5E7EB" strokeOpacity="0.85" strokeDasharray="3 5" />
+              <line x1="0" x2="760" y1="104" y2="104" stroke="#E5E7EB" strokeOpacity="0.85" strokeDasharray="3 5" />
+              <line x1="0" x2="760" y1="144" y2="144" stroke="#E5E7EB" strokeOpacity="0.95" />
+            </svg>
+
+            <div className="relative z-10 flex max-w-md flex-col items-center rounded-[8px] bg-surface/92 px-4 py-2 text-center">
+              <p className="text-sm font-medium text-ink">
+                {!hasAnyPublished
+                  ? "Belum ada data performa"
+                  : hasFilter
+                    ? `Tidak ada data ${ANALYTICS_METRIC_LABELS[metricKey].toLowerCase()} pada filter ini`
+                    : `Belum ada pencatatan ${ANALYTICS_METRIC_LABELS[metricKey].toLowerCase()}`}
+              </p>
+              <p className="mt-1 text-xs text-muted">
+                {!hasAnyPublished
+                  ? "Publikasikan konten lalu catat metrik untuk melihat perkembangan."
+                  : hasFilter
+                    ? "Perluas rentang tanggal atau ubah filter platform."
+                    : "Catat metrik pada beberapa tanggal untuk menampilkan grafik tren."}
+              </p>
+              {hasFilter && onResetFilters ? (
+                <div className="mt-2.5">
+                  <Button variant="secondary" size="sm" onClick={onResetFilters}>
+                    Hapus filter
+                  </Button>
+                </div>
+              ) : hasAnyPublished && canEdit && onRecordMetric ? (
+                <div className="mt-2.5">
+                  <Button variant="primary" size="sm" onClick={onRecordMetric}>
+                    <PlusIcon className="h-4 w-4" />
+                    Catat metrik
+                  </Button>
+                </div>
+              ) : null}
+            </div>
           </div>
         ) : (
           <div className="space-y-2">
@@ -200,8 +311,8 @@ export function PerformanceLineChart({
               ) : (
                 <span className="text-muted">
                   {validPoints.length === 1
-                    ? "Baru 1 tanggal observasi tercatat. Catat observasi berikutnya pada tanggal berbeda untuk menampilkan garis tren."
-                    : `Menampilkan ${validPoints.length} tanggal observasi aktual. Arahkan kursor atau gunakan Tab pada titik data untuk detail.`}
+                    ? "Baru 1 tanggal pencatatan. Tambahkan pencatatan di tanggal berbeda untuk menampilkan garis tren."
+                    : `Menampilkan ${validPoints.length} tanggal pencatatan aktual. Arahkan kursor atau gunakan Tab pada titik data untuk detail.`}
                 </span>
               )}
             </div>
@@ -309,10 +420,10 @@ export function PerformanceLineChart({
                       tabIndex={0}
                       role="button"
                       aria-label={`${formatShortDateKey(item.point.date)}: ${formatMetricValue(item.value, metricKey)}, cakupan ${item.covered} publikasi${item.point.dataset_changed ? ", cakupan publikasi berubah" : ""}`}
-                      onMouseEnter={() => setActiveIndex(idx)}
-                      onMouseLeave={() => setActiveIndex(null)}
-                      onFocus={() => setActiveIndex(idx)}
-                      onBlur={() => setActiveIndex(null)}
+                      onMouseEnter={() => setHoverState({ metricKey, index: idx })}
+                      onMouseLeave={() => setHoverState(null)}
+                      onFocus={() => setHoverState({ metricKey, index: idx })}
+                      onBlur={() => setHoverState(null)}
                       className="cursor-pointer outline-none"
                     >
                       <circle cx={cx} cy={cy} r={14} fill="transparent" />
@@ -366,8 +477,8 @@ export function SinglePublicationSparkChart({
 
   if (ascending.length === 0) {
     return (
-      <p className="rounded-[8px] border border-dashed border-border bg-canvas/50 px-3 py-5 text-center text-xs text-muted">
-        Belum ada catatan {ANALYTICS_METRIC_LABELS[metricKey].toLowerCase()} untuk publikasi ini.
+      <p className="py-4 text-center text-xs text-muted">
+        Belum ada pencatatan {ANALYTICS_METRIC_LABELS[metricKey].toLowerCase()} untuk publikasi ini.
       </p>
     );
   }
@@ -407,8 +518,8 @@ export function SinglePublicationSparkChart({
           {active
             ? `${formatObsDate(active.snap.observed_at)}: ${formatMetricValue(active.value, metricKey)}`
             : ascending.length === 1
-              ? "1 observasi tercatat (butuh ≥2 untuk garis tren)"
-              : `${ascending.length} observasi kumulatif aktual`}
+              ? "1 pencatatan tercatat (butuh ≥2 untuk garis tren)"
+              : `${ascending.length} pencatatan kumulatif aktual`}
         </span>
       </div>
       <svg
@@ -494,126 +605,178 @@ export function SinglePublicationSparkChart({
   );
 }
 
+const SUPPORTED_PLATFORMS: readonly Platform[] = [
+  "tiktok",
+  "youtube_shorts",
+  "instagram_reels",
+];
+
+function getPlatformMetricValue(
+  row: PlatformAnalyticsSummary,
+  metricKey: AnalyticsMetricKey,
+): number | null {
+  switch (metricKey) {
+    case "views":
+      return row.views_total;
+    case "likes":
+      return row.likes_total;
+    case "comments":
+      return row.comments_total;
+    case "shares":
+      return row.shares_total;
+    case "watch_time_seconds":
+      return row.watch_time_seconds_total ?? null;
+  }
+}
+
 export function PlatformComparisonSection({
   byPlatform,
+  metricKey = "views",
   selectedPlatform,
   onSelectPlatform,
 }: {
   byPlatform: PlatformAnalyticsSummary[];
+  metricKey?: AnalyticsMetricKey;
   selectedPlatform: Platform | "";
   onSelectPlatform: (next: Platform | "") => void;
 }) {
-  const activeViewsTotal = byPlatform.reduce(
-    (sum, row) => sum + (row.views_total ?? 0),
+  const byKey = new Map(byPlatform.map((row) => [row.platform, row]));
+  const normalizedPlatforms: PlatformAnalyticsSummary[] = SUPPORTED_PLATFORMS.map(
+    (platform) =>
+      byKey.get(platform) ?? {
+        platform,
+        publications_count: 0,
+        publications_with_metrics: 0,
+        views_total: null,
+        likes_total: null,
+        comments_total: null,
+        shares_total: null,
+        watch_time_seconds_total: null,
+        watch_time_reported_count: 0,
+      },
+  );
+
+  const platformBarRows = normalizedPlatforms.map((row) => ({
+    platform: row.platform,
+    value: getPlatformMetricValue(row, metricKey),
+  }));
+  const comparableTotal = platformBarRows.reduce(
+    (sum, item) => sum + (item.value ?? 0),
     0,
   );
-  const platformsWithViews = byPlatform.filter(
-    (row) => row.views_total !== null && row.views_total > 0,
+  const maxComparable = Math.max(
+    0,
+    ...platformBarRows.map((item) => item.value ?? 0),
   );
-  const showDonut = activeViewsTotal > 0 && platformsWithViews.length > 0;
-  const maxViews = Math.max(1, ...byPlatform.map((row) => row.views_total ?? 0));
-  const hasWatchTime = byPlatform.some(
-    (row) => row.watch_time_seconds_total !== null && row.watch_time_seconds_total !== undefined,
+  const showComparisonBars = maxComparable > 0;
+  const hasWatchTime = normalizedPlatforms.some(
+    (row) =>
+      row.watch_time_seconds_total !== null &&
+      row.watch_time_seconds_total !== undefined,
   );
-
-  // Build SVG donut arcs strictly from actual non-zero views totals
-  const radius = 52;
-  const circumference = 2 * Math.PI * radius;
-  const donutSegments = showDonut
-    ? byPlatform.reduce<
-        Array<{ platform: Platform; pct: number; dashLen: number; offset: number }>
-      >((acc, row) => {
-        const val = row.views_total ?? 0;
-        if (val <= 0) return acc;
-        const prevUsed = acc.reduce((s, item) => s + item.dashLen, 0);
-        const pct = (val / activeViewsTotal) * 100;
-        const dashLen = (val / activeViewsTotal) * circumference;
-        acc.push({
-          platform: row.platform,
-          pct,
-          dashLen,
-          offset: -prevUsed,
-        });
-        return acc;
-      }, [])
-    : [];
 
   return (
-    <section className="rounded-[12px] border border-border bg-surface p-4 sm:p-5">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <h2 className="text-[15px] font-semibold text-ink sm:text-[16px]">
-            Performa per platform
-          </h2>
-          <p className="mt-0.5 text-xs text-muted">
-            Penjumlahan snapshot terbaru tiap publikasi (bukan audiens unik lintas platform).
-          </p>
+    <section className="flex h-full flex-col justify-between rounded-[12px] border border-border bg-surface p-4 sm:p-5">
+      <div>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5">
+            <h2 className="text-[15px] font-semibold text-ink sm:text-[16px]">
+              Performa per platform
+            </h2>
+            <InfoTooltip
+              label="Penjelasan perhitungan per platform"
+              content="Menampilkan penjumlahan pencatatan terbaru dari tiap publikasi di masing-masing platform (bukan jumlah audiens unik lintas platform)."
+            />
+          </div>
+          {selectedPlatform ? (
+            <button
+              type="button"
+              onClick={() => onSelectPlatform("")}
+              className="text-xs font-medium text-app-accent hover:underline cursor-pointer"
+            >
+              Tampilkan semua
+            </button>
+          ) : null}
         </div>
-        {selectedPlatform ? (
-          <button
-            type="button"
-            onClick={() => onSelectPlatform("")}
-            className="text-xs font-medium text-app-accent hover:underline cursor-pointer"
+
+        {/* Compact horizontal platform comparison chart (only when comparable metrics exist) */}
+        {showComparisonBars ? (
+          <div
+            aria-label={`Perbandingan ${ANALYTICS_METRIC_LABELS[metricKey]} per platform`}
+            className="mt-3.5 space-y-2 border-b border-border/70 pb-3.5"
           >
-            Tampilkan semua platform
-          </button>
-        ) : null}
-      </div>
-
-      <div className={`mt-4 grid gap-5 ${showDonut ? "lg:grid-cols-[200px_1fr] lg:items-center" : ""}`}>
-        {showDonut ? (
-          <div className="flex flex-col items-center justify-center gap-3">
-            <div className="relative h-32 w-32">
-              <svg viewBox="0 0 132 132" className="h-full w-full -rotate-90" role="img" aria-label="Distribusi penayangan tercatat per platform">
-                <circle
-                  cx="66"
-                  cy="66"
-                  r={radius}
-                  fill="none"
-                  stroke="#E5E7EB"
-                  strokeWidth="16"
-                />
-                {donutSegments.map((seg) => (
-                  <circle
-                    key={seg.platform}
-                    cx="66"
-                    cy="66"
-                    r={radius}
-                    fill="none"
-                    stroke={PLATFORM_CHART_COLORS[seg.platform]}
-                    strokeWidth="16"
-                    strokeDasharray={`${seg.dashLen} ${circumference - seg.dashLen}`}
-                    strokeDashoffset={seg.offset}
-                  />
-                ))}
-              </svg>
-              <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
-                <span className="text-[11px] text-muted">Penayangan</span>
-                <span className="text-sm font-semibold text-ink tabular-nums">
-                  {activeViewsTotal.toLocaleString("id-ID")}
-                </span>
-              </div>
+            <div className="flex items-center justify-between text-[11.5px] text-muted">
+              <span>
+                Perbandingan {ANALYTICS_METRIC_LABELS[metricKey].toLowerCase()}
+              </span>
+              <span className="font-medium text-ink tabular-nums">
+                Total {formatMetricValue(comparableTotal, metricKey)}
+              </span>
             </div>
+            <div className="space-y-1.5">
+              {platformBarRows.map((item) => {
+                const isSelected = selectedPlatform === item.platform;
+                const val = item.value;
+                const widthPct =
+                  val !== null && val > 0
+                    ? Math.max(4, (val / maxComparable) * 100)
+                    : 0;
+                const sharePct =
+                  val !== null && comparableTotal > 0
+                    ? Math.round((val / comparableTotal) * 100)
+                    : null;
 
-            <div className="flex flex-wrap justify-center gap-x-3 gap-y-1 text-[11px] text-muted">
-              {donutSegments.map((seg) => (
-                <span key={seg.platform} className="inline-flex items-center gap-1.5">
-                  <span
-                    className="h-2.5 w-2.5 rounded-full"
-                    style={{ backgroundColor: PLATFORM_CHART_COLORS[seg.platform] }}
-                  />
-                  <span>
-                    {PLATFORM_LABELS[seg.platform]} {Math.round(seg.pct)}%
-                  </span>
-                </span>
-              ))}
+                return (
+                  <button
+                    key={item.platform}
+                    type="button"
+                    onClick={() =>
+                      onSelectPlatform(isSelected ? "" : item.platform)
+                    }
+                    className={`flex w-full items-center gap-3 rounded-[7px] px-1.5 py-1 text-left transition-colors cursor-pointer ${
+                      isSelected ? "bg-app-accent/[0.06]" : "hover:bg-canvas/70"
+                    }`}
+                  >
+                    <span className="inline-flex w-[118px] shrink-0 items-center gap-1.5 text-xs font-medium text-ink">
+                      <PlatformGlyph
+                        platform={item.platform}
+                        className="h-3.5 w-3.5 shrink-0 text-ink"
+                      />
+                      <span className="truncate">
+                        {PLATFORM_LABELS[item.platform]}
+                      </span>
+                    </span>
+                    <span className="h-2 flex-1 overflow-hidden rounded-full bg-canvas">
+                      {widthPct > 0 ? (
+                        <span
+                          className="block h-full rounded-full transition-[width] duration-200"
+                          style={{
+                            width: `${widthPct}%`,
+                            backgroundColor: PLATFORM_CHART_COLORS[item.platform],
+                          }}
+                        />
+                      ) : null}
+                    </span>
+                    <span className="w-[96px] shrink-0 text-right text-xs tabular-nums">
+                      <span className="font-medium text-ink">
+                        {formatMetricValue(val, metricKey)}
+                      </span>
+                      {sharePct !== null ? (
+                        <span className="ml-1 text-[11px] text-muted">
+                          ({sharePct}%)
+                        </span>
+                      ) : null}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           </div>
         ) : null}
 
         {/* Platform comparison table */}
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[540px] border-collapse text-left text-sm">
+        <div className="mt-3 overflow-x-auto">
+          <table className="w-full min-w-[520px] border-collapse text-left text-sm">
             <thead>
               <tr className="border-b border-border text-xs font-medium text-muted">
                 <th className="py-2 pr-3">Platform</th>
@@ -629,11 +792,7 @@ export function PlatformComparisonSection({
               </tr>
             </thead>
             <tbody className="divide-y divide-border/70 tabular-nums">
-              {byPlatform.map((row) => {
-                const barWidth =
-                  row.views_total && row.views_total > 0
-                    ? Math.max(4, (row.views_total / maxViews) * 100)
-                    : 0;
+              {normalizedPlatforms.map((row) => {
                 const isSelected = selectedPlatform === row.platform;
                 return (
                   <tr
@@ -642,54 +801,41 @@ export function PlatformComparisonSection({
                       isSelected ? "bg-app-accent/[0.04]" : "hover:bg-canvas/60"
                     }`}
                   >
-                    <td className="py-3 pr-3">
+                    <td className="py-2.5 pr-3">
                       <button
                         type="button"
                         onClick={() =>
                           onSelectPlatform(isSelected ? "" : row.platform)
                         }
-                        className="flex w-full flex-col gap-1.5 text-left cursor-pointer"
+                        className="inline-flex items-center gap-2 text-left font-medium text-ink cursor-pointer"
                       >
-                        <span className="inline-flex items-center gap-2 font-medium text-ink">
-                          <PlatformGlyph
-                            platform={row.platform}
-                            className="h-4 w-4 text-ink"
-                          />
-                          <span>{PLATFORM_LABELS[row.platform]}</span>
-                        </span>
-                        {showDonut ? (
-                          <span className="block h-1.5 w-full max-w-[140px] overflow-hidden rounded-full bg-canvas">
-                            <span
-                              className="block h-full rounded-full"
-                              style={{
-                                width: `${barWidth}%`,
-                                backgroundColor: PLATFORM_CHART_COLORS[row.platform],
-                              }}
-                            />
-                          </span>
-                        ) : null}
+                        <PlatformGlyph
+                          platform={row.platform}
+                          className="h-4 w-4 shrink-0 text-ink"
+                        />
+                        <span>{PLATFORM_LABELS[row.platform]}</span>
                       </button>
                     </td>
-                    <td className="px-2 py-3 text-right text-xs text-muted">
+                    <td className="px-2 py-2.5 text-right text-xs text-muted">
                       {row.publications_count}
                     </td>
-                    <td className="px-2 py-3 text-right text-xs text-muted">
+                    <td className="px-2 py-2.5 text-right text-xs text-muted">
                       {row.publications_with_metrics}
                     </td>
-                    <td className="px-2 py-3 text-right font-medium text-ink">
+                    <td className="px-2 py-2.5 text-right font-medium text-ink">
                       {formatNullableInteger(row.views_total)}
                     </td>
-                    <td className="px-2 py-3 text-right text-ink">
+                    <td className="px-2 py-2.5 text-right text-ink">
                       {formatNullableInteger(row.likes_total)}
                     </td>
-                    <td className="px-2 py-3 text-right text-ink">
+                    <td className="px-2 py-2.5 text-right text-ink">
                       {formatNullableInteger(row.comments_total)}
                     </td>
-                    <td className="px-2 py-3 text-right text-ink">
+                    <td className="px-2 py-2.5 text-right text-ink">
                       {formatNullableInteger(row.shares_total)}
                     </td>
                     {hasWatchTime ? (
-                      <td className="py-3 pl-2 text-right text-xs text-ink whitespace-nowrap">
+                      <td className="py-2.5 pl-2 text-right text-xs text-ink whitespace-nowrap">
                         {formatNullableWatchTime(row.watch_time_seconds_total)}
                       </td>
                     ) : null}

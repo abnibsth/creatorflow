@@ -122,7 +122,7 @@ export function MetricRecordModal({
     if (!isEdit) {
       observedIso = localDateTimeInputToIso(observedAtLocal, timezone);
       if (!observedIso) {
-        nextErrors.observed_at = "Waktu observasi wajib diisi.";
+        nextErrors.observed_at = "Waktu pencatatan wajib diisi.";
       }
     }
 
@@ -174,7 +174,7 @@ export function MetricRecordModal({
           },
         );
         onSaved(
-          `Koreksi snapshot metrik untuk "${activePub.content_title}" (${PLATFORM_LABELS[activePub.platform]}) disimpan.`,
+          `Koreksi pencatatan metrik untuk "${activePub.content_title}" (${PLATFORM_LABELS[activePub.platform]}) disimpan.`,
           activePub.publication_id,
         );
       } else {
@@ -188,7 +188,7 @@ export function MetricRecordModal({
           notes: notesInput.trim() || null,
         });
         onSaved(
-          `Snapshot metrik manual untuk "${activePub.content_title}" (${PLATFORM_LABELS[activePub.platform]}) berhasil dicatat.`,
+          `Pencatatan metrik manual untuk "${activePub.content_title}" (${PLATFORM_LABELS[activePub.platform]}) berhasil disimpan.`,
           activePub.publication_id,
         );
       }
@@ -217,7 +217,7 @@ export function MetricRecordModal({
       onClose={() => {
         if (!submitting) onClose();
       }}
-      title={isEdit ? "Koreksi snapshot metrik" : "Catat metrik manual"}
+      title={isEdit ? "Koreksi pencatatan metrik" : "Catat metrik manual"}
       description="Kosongkan kolom bila metrik belum tersedia (disimpan sebagai —). Isi 0 hanya jika nilainya memang nol."
       maxWidthClass="max-w-lg"
     >
@@ -233,7 +233,7 @@ export function MetricRecordModal({
             </div>
             {editingSnapshot ? (
               <p className="mt-1 text-xs text-muted tabular-nums">
-                Observasi:{" "}
+                Pencatatan:{" "}
                 {formatDateTimeInTimezone(
                   editingSnapshot.snapshot.observed_at,
                   timezone,
@@ -285,7 +285,7 @@ export function MetricRecordModal({
         {!isEdit ? (
           <InputField
             id="metric-observed-at"
-            label={`Tanggal & waktu observasi (${timezone})`}
+            label={`Tanggal & waktu pencatatan (${timezone})`}
             type="datetime-local"
             required
             value={observedAtLocal}
@@ -386,7 +386,7 @@ export function MetricRecordModal({
               ? "Menyimpan..."
               : isEdit
                 ? "Simpan koreksi"
-                : "Simpan snapshot"}
+                : "Simpan pencatatan"}
           </Button>
         </div>
       </form>

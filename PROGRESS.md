@@ -463,6 +463,55 @@
   - Mulai ulang backend, jalankan `go test ./...`, `npm run lint`, `npx tsc --noEmit`, dan `npm run build` di Windows PowerShell, lalu verifikasi visual halaman `/analytics` (empty & populated, 3 tab, filter tanggal/platform, modal catat/koreksi, drawer detail, ekspor CSV) pada `1440px` dan `360px`.
   - Suggested commit (commit hanya jika diminta): `feat: redesign Analytics studio with timeline chart, deltas, history, and CSV export`
 
+### 2026-12-20 — Analytics Empty-State & Overview Layout Consistency Refinement (Partial — Menunggu verifikasi lokal)
+- **Scope and acceptance IDs:**
+  - Perbaikan UX empty-state halaman `/app/[workspaceId]/analytics` tanpa meredesain ulang modul lain atau mengubah API/skema database Laravel Go:
+    - Menghapus early return level halaman (`!hasAnyPublished` dan `data.publications.length === 0 && hasFilter`) yang sebelumnya menyembunyikan seluruh dashboard analitik dan menggantinya dengan satu kontainer kosong besar.
+    - Menjamin struktur 5 bagian pada tab `Ringkasan` selalu tampil konsisten di semua status data (kosong, terbit tanpa metrik, 1 observasi, multi-observasi, dan hasil filter kosong): (1) KPI cards (`Penayangan`, `Suka`, `Komentar`, `Dibagikan`, `Waktu tonton`) menampilkan `—` untuk metrik belum tersedia dan `0` hanya bila nilai/hitungan nyata adalah nol, (2) wadah `PerformanceLineChart` dengan empty state ringkas tanpa garis/tren palsu, (3) `PlatformComparisonSection` yang selalu merender baris `TikTok`, `YouTube Shorts`, dan `Instagram Reels` beserta jumlah publikasi nyata dan metrik tersedia, (4) kartu `Aktivitas publikasi` dengan data nyata dan CTA kontekstual, serta (5) tabel `Performa konten` dengan empty state kontekstual (tautan fungsional ke `/app/[workspaceId]/calendar` saat belum ada konten terbit, `Hapus filter` saat filter kosong, dan tombol `Catat metrik` saat publikasi belum memiliki catatan metrik).
+    - Menambahkan asersi backend terisolasi untuk 5 status data (tanpa konten terbit, terbit tanpa metrik, 1 observasi metrik termasuk `0` vs `null`, multi-observasi historis, dan hasil filter kosong).
+- **Files changed:**
+  - Frontend:
+    - `frontend/features/analytics/analytics-charts.tsx`: Memperbarui empty state `PerformanceLineChart` menjadi ringkas dan kontekstual (membedakan workspace kosong, filter kosong + tombol `Hapus filter`, dan terbit tanpa metrik + tombol `Catat metrik`) serta menormalisasi `PlatformComparisonSection` agar ketiga platform (`tiktok`, `youtube_shorts`, `instagram_reels`) selalu tampil dengan jumlah publikasi dan metrik aktual.
+    - `frontend/features/analytics/analytics-workspace.tsx`: Menghapus early return level halaman, menambahkan bagian `Aktivitas publikasi` dan menyertakan tabel `Performa konten` secara konsisten di tab `Ringkasan` (dan penuh di tab `Performa Konten`), memperbarui empty state independen pada tiap bagian serta tab `Riwayat Metrik`, memperbarui `AnalyticsSkeleton` agar selaras dengan seluruh 5 bagian, dan memberi tooltip aksesibel pada tombol `Catat metrik` saat nonaktif.
+  - Backend tests:
+    - `backend/tests/feature/analytics_studio_test.go`: Menambahkan asersi eksplisit untuk seluruh 5 state data analitik (0 terbit, terbit tanpa metrik, 1 observasi dengan pembedaan `0` vs `nil`, multi-observasi historis, dan hasil filter kosong).
+  - Docs: `DESIGN.md`, `PROGRESS.md`.
+- **Analisis Next.js Development Issue (`frontend/.next/dev/logs/next-development.log` baris 5–12):**
+  - Log kompilasi live Next.js setelah perubahan mencatat kompilasi bersih tanpa error (`✓ Compiled in 25.1s`, `✓ Compiled in 22.5s`, `✓ Compiled in 557ms`).
+  - Satu-satunya error di log dev (baris 5–6, `00:01:23.965`) adalah peringatan hidrasi React 19 yang 100% disebabkan atribut `- bis_skin_checked="1"` hasil suntikan ekstensi browser pengguna pada elemen `<div>` sebelum React terhidrasi (bukan error dari kode CreatorFlow; indikator dev tidak disembunyikan).
+- **Commands executed and actual results:**
+  - **Blocker lingkungan (dilaporkan jujur):** `run_command` tetap diblokir error harness host `Shell Injection Detected` (karakter backtick pada path profil Windows `C:\Users\PC`\`), dan subagent browser (`Analytics Layout Refiner Verifier`) melaporkan `BLOCKED` karena Chrome DevTools MCP gagal terhubung (`Could not find DevToolsActivePort for chrome at C:\Users\PC`\AppData\Local\Google\Chrome\User Data\DevToolsActivePort`). Oleh karena itu `go test`, `npm run lint`, `npx tsc --noEmit`, `npm run build`, dan inspeksi visual browser desktop/mobile belum dapat dijalankan otomatis oleh agent (status **Partial — Menunggu verifikasi lokal**).
+- **Next task / suggested commit:**
+  - Jalankan verifikasi lokal di Windows PowerShell (`go test ./tests/feature -run TestAnalytics`, `npm run lint`, `npx tsc --noEmit`, `npm run build`) dan cek tampilan `/analytics` pada `1440px` & `360px` untuk state kosong, terbit tanpa metrik, 1 observasi, multi-observasi, dan filter kosong.
+  - Suggested commit (commit hanya jika diminta): `refactor: preserve Analytics overview layout with per-section empty states`
+
+### 2026-12-20 — Analytics Final Targeted UI/UX Polish (Partial — Menunggu verifikasi lokal)
+- **Scope and acceptance IDs:**
+  - Poles akhir terarah halaman `/app/[workspaceId]/analytics` tanpa membangun ulang modul atau menyentuh modul lain maupun kontrak API/DB Laravel Go:
+    - Area grafik kosong `PerformanceLineChart` disempurnakan memakai 4 garis kisi horizontal tipis (`#E5E7EB`, tanpa angka sumbu, titik, maupun garis tren palsu) dan pesan terpusat yang ringkas tanpa kontainer berbingkai ganda.
+    - Penjelasan agregasi kumulatif dan penjumlahan lintas platform dipindahkan ke tombol tooltip aksesibel (`InfoTooltip`) di samping judul `Perkembangan ...` dan `Performa per platform`.
+    - `PlatformComparisonSection` kini menampilkan grafik perbandingan horizontal ringkas yang tersinkronisasi dengan metrik aktif saat data platform yang dapat dibandingkan tersedia (dan tetap merender tabel 3 platform secara bersih saat kosong).
+    - KPI cards (`aria-pressed` + highlight aktif), kontrol metrik grafik (`hoverState` tersinkronisasi dengan `metricKey`), dan grafik batang horizontal platform kini 100% tersinkronisasi pada satu state `chartMetric`.
+    - Penyederhanaan terminologi Bahasa Indonesia secara konsisten di seluruh komponen dan ekspor CSV: `Tgl observasi` → `Tanggal pencatatan`, `Total snapshot observasi` → `Total pencatatan`, `Observasi terakhir` → `Terakhir diperbarui`, `Memiliki catatan metrik` → `Publikasi tercatat`.
+    - Penyelarasan tinggi vertikal `Performa per platform` dan `Aktivitas publikasi` (`xl:items-stretch` + `h-full flex-col justify-between`), penghapusan bingkai ganda pada footer `Aktivitas publikasi` dan kotak putus-putus di drawer, serta pemadatan tinggi empty state.
+    - Penambahan fixture tes backend terisolasi `TestAnalyticsPopulatedMultiPlatformFixture` (3 platform, multi-observasi historis, `0` vs `nil`, filter platform) tanpa menyentuh workspace pengguna nyata.
+- **Files changed:**
+  - Frontend:
+    - `frontend/features/analytics/analytics-charts.tsx`: Menambahkan `InfoTooltip`, empty chart area dengan garis kisi horizontal halus tanpa nested border, sinkronisasi `hoverState` dengan `metricKey`, serta mengganti donut samping dengan grafik perbandingan horizontal ringkas tersinkronisasi `metricKey` di atas tabel platform.
+    - `frontend/features/analytics/analytics-workspace.tsx`: Menyederhanakan terminologi Bahasa Indonesia, menyinkronkan KPI cards (`aria-pressed`) dengan grafik performa & perbandingan platform, menyelaraskan tinggi `Performa per platform` dan `Aktivitas publikasi` (`xl:items-stretch`), menghapus nested border pada footer `Aktivitas publikasi`, dan memadatkan tinggi empty state.
+    - `frontend/features/analytics/metric-record-modal.tsx`, `frontend/features/analytics/publication-analytics-drawer.tsx`, `frontend/features/analytics/analytics-utils.ts`: Menyelaraskan terminologi `pencatatan` / `Terakhir diperbarui` dan menghapus nested dashed border pada drawer.
+  - Backend tests:
+    - `backend/tests/feature/analytics_studio_test.go`: Menambahkan `TestAnalyticsPopulatedMultiPlatformFixture`.
+  - Docs: `DESIGN.md`, `PROGRESS.md`.
+- **Investigasi 3 Next.js Development Issues (`frontend/.next/dev/logs/next-development.log` baris 14–26):**
+  - Kompilasi live Next.js setelah seluruh perubahan bersih tanpa error (`✓ Compiled in 16.3s`, `✓ Compiled in 371ms`).
+  - Ketiga issue di dev overlay (`00:15:47.596`, `00:15:47.898` / `00:28:40.814`, dan `00:16:02.858` / `00:28:40.835`) teridentifikasi berasal dari 3 batas hidrasi React 19 terpisah: (1) `<__next_metadata_boundary__>`, (2) `<WorkspaceLayout>/<WorkspaceShell>`, dan (3) `<WorkspaceAnalyticsPage>/<AnalyticsWorkspace>` — di mana 100% baris diff pada ketiganya adalah atribut `- bis_skin_checked="1"` yang disuntikkan ekstensi browser pengguna (mis. Bitdefender Anti-Tracker) ke setiap elemen `<div>` sebelum hidrasi React (bukan bug kode CreatorFlow; indikator dev tidak disembunyikan).
+- **Commands executed and actual results:**
+  - **Blocker lingkungan (dilaporkan jujur):** `run_command` tetap diblokir error harness host Windows (`Shell Injection Detected` karena karakter backtick pada `C:\Users\PC`\`) dan Chrome DevTools MCP tidak memiliki `DevToolsActivePort` aktif. Oleh karena itu `go test`, `npm run lint`, `npx tsc --noEmit`, `npm run build`, serta verifikasi visual browser desktop/mobile menunggu eksekusi lokal (status **Partial — Menunggu verifikasi lokal**).
+- **Next task / suggested commit:**
+  - Jalankan `go test ./tests/feature -run TestAnalytics`, `npm run lint`, `npx tsc --noEmit`, dan `npm run build` di Windows PowerShell, lalu verifikasi halaman `/analytics` pada `1440px` & `360px` (uji juga di jendela Incognito tanpa ekstensi untuk memastikan 0 Next.js dev issues).
+  - Suggested commit (commit hanya jika diminta): `polish: refine Analytics empty gridlines, horizontal platform bars, tooltips, and Indonesian copy`
+
 ## Log template (append per slice)
 - Date / phase / task:
 - Scope and acceptance IDs:

@@ -295,7 +295,7 @@ export function exportPublicationsCsv(
   publications: PublicationAnalyticsItem[],
   dateScope: AnalyticsDateScope,
 ) {
-  const scopeTag = dateScope === "observed_at" ? "tgl-observasi" : "tgl-terbit";
+  const scopeTag = dateScope === "observed_at" ? "tanggal-pencatatan" : "tanggal-terbit";
   const slug = workspaceName
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
@@ -307,14 +307,14 @@ export function exportPublicationsCsv(
       "Platform",
       "Format",
       "Tanggal Terbit (UTC)",
-      "Observasi Terakhir (UTC)",
+      "Terakhir Diperbarui (UTC)",
       "Sumber",
       "Penayangan",
       "Suka",
       "Komentar",
       "Dibagikan",
       "Waktu Tonton (detik)",
-      "Jumlah Snapshot",
+      "Total Pencatatan",
       "URL Publikasi",
     ],
     ...publications.map((pub) => [
@@ -352,7 +352,7 @@ export function exportHistoryCsv(
 
   const rows: Array<Array<string | number | null | undefined>> = [
     [
-      "Waktu Observasi (UTC)",
+      "Waktu Pencatatan (UTC)",
       "Judul Konten",
       "Platform",
       "Sumber",

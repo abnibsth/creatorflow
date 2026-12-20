@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertBanner } from "@/components/ui/alert";
 import { Button, buttonClasses } from "@/components/ui/button";
 import {
+  ActivityIcon,
   ArrowDownIcon,
   ArrowUpIcon,
   CalendarIcon,
@@ -22,7 +23,6 @@ import {
   Share2Icon,
   TrendingDownIcon,
   TrendingUpIcon,
-  TrophyIcon,
   XIcon,
 } from "@/components/ui/icons";
 import { ErrorState } from "@/components/ui/state-panel";
@@ -57,7 +57,6 @@ import {
   PlatformComparisonSection,
 } from "./analytics-charts";
 import {
-  ANALYTICS_METRIC_LABELS,
   ANALYTICS_METRIC_OPTIONS,
   describeMetricDelta,
   exportHistoryCsv,
@@ -170,7 +169,12 @@ function AnalyticsSkeleton() {
           </div>
         ))}
       </div>
-      <div className="h-64 animate-pulse rounded-[12px] border border-border bg-surface" />
+      <div className="h-56 animate-pulse rounded-[12px] border border-border bg-surface" />
+      <div className="grid gap-5 xl:grid-cols-[1.5fr_1fr]">
+        <div className="h-52 animate-pulse rounded-[12px] border border-border bg-surface" />
+        <div className="h-52 animate-pulse rounded-[12px] border border-border bg-surface" />
+      </div>
+      <div className="h-44 animate-pulse rounded-[12px] border border-border bg-surface" />
     </div>
   );
 }
@@ -576,6 +580,29 @@ export function AnalyticsWorkspace({
     data.summary.total_published_workspace ?? data.summary.publications_count;
   const hasAnyPublished = totalPublishedWorkspace > 0;
   const hasAnyMetrics = data.summary.publications_with_metrics > 0;
+  const totalSnapshotsInScope =
+    data.summary.total_snapshots_in_scope ??
+    data.publications.reduce((sum, pub) => sum + pub.snapshot_count, 0);
+  const publicationsWithoutMetrics = Math.max(
+    0,
+    data.summary.publications_count - data.summary.publications_with_metrics,
+  );
+
+  const latestObservedAt = useMemo(() => {
+    let latestMs = 0;
+    let latestIso: string | null = null;
+    for (const pub of data.publications) {
+      const iso = pub.latest_snapshot?.observed_at;
+      if (!iso) continue;
+      const ms = new Date(iso).getTime();
+      if (!Number.isNaN(ms) && ms > latestMs) {
+        latestMs = ms;
+        latestIso = iso;
+      }
+    }
+    return latestIso;
+  }, [data.publications]);
+
   const historyTotalPages = Math.max(
     1,
     Math.ceil(historyMeta.total / (historyMeta.per_page || HISTORY_PER_PAGE)),
@@ -647,7 +674,7 @@ export function AnalyticsWorkspace({
 
   const reportingScopeLabel = useMemo(() => {
     const scopeWord =
-      dateScope === "observed_at" ? "tanggal observasi" : "tanggal terbit";
+      dateScope === "observed_at" ? "tanggal pencatatan" : "tanggal terbit";
     const rangeWord =
       appliedFrom && appliedTo
         ? `${appliedFrom} s.d. ${appliedTo}`
@@ -668,6 +695,309 @@ export function AnalyticsWorkspace({
       <ArrowDownIcon className="h-3 w-3 shrink-0" />
     ) : (
       <ArrowUpIcon className="h-3 w-3 shrink-0" />
+    );
+  };
+
+  const renderContentPerformanceSection = (options: {
+    showFullControls: boolean;
+    limitRows?: number;
+  }) => {
+    const visiblePubs = options.limitRows
+      ? filteredAndSortedPubs.slice(0, options.limitRows)
+      : filteredAndSortedPubs;
+    const hasMoreRows =
+      Boolean(options.limitRows) &&
+      filteredAndSortedPubs.length > (options.limitRows ?? 0);
+
+    return (
+      <section
+        aria-label="Performa konten"
+        className="rounded-[12px] border border-border bg-surface"
+      >
+        <div className="flex flex-col gap-3 border-b border-border/80 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+          <div className="min-w-0">
+            <h2 className="text-[15px] font-semibold text-ink sm:text-[16px]">
+              Performa konten
+            </h2>
+            <p className="mt-0.5 text-xs text-muted">
+              {data.publications.length > 0
+                ? `${data.publications.length} publikasi terbit dalam cakupan ini · Klik baris untuk melihat detail & riwayat.`
+                : "Daftar performa publikasi terbit dan catatan metrik terbarunya."}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {options.showFullControls && data.publications.length > 0 ? (
+              <div className="relative min-w-0 flex-1 sm:w-60 sm:flex-initial">
+                <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-muted" />
+                <label htmlFor="analytics-content-search" className="sr-only">
+                  Cari konten terbit
+                </label>
+                <input
+                  id="analytics-content-search"
+                  type="text"
+                  value={tableQuery}
+                  onChange={(e) => setTableQuery(e.target.value)}
+                  placeholder="Cari judul atau platform..."
+                  className="block min-h-8 w-full rounded-[8px] border border-border bg-canvas/50 py-1 pr-3 pl-8 text-xs text-ink placeholder:text-muted/70 focus:border-app-accent focus:bg-surface focus:outline-none"
+                />
+              </div>
+            ) : null}
+
+            {!options.showFullControls && data.publications.length > 0 ? (
+              <button
+                type="button"
+                onClick={() => setActiveTab("content")}
+                className="text-xs font-medium text-app-accent hover:underline cursor-pointer"
+              >
+                Lihat semua ({data.publications.length}) →
+              </button>
+            ) : null}
+
+            {canEdit && data.publications.length > 0 && !hasAnyMetrics ? (
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() =>
+                  openRecordNew(data.publications[0]?.publication_id ?? null)
+                }
+              >
+                <PlusIcon className="h-3.5 w-3.5" />
+                Catat metrik
+              </Button>
+            ) : null}
+          </div>
+        </div>
+
+        {!hasAnyPublished ? (
+          <div className="flex flex-col items-center justify-center px-5 py-6 text-center">
+            <CalendarIcon className="h-5 w-5 text-muted" />
+            <p className="mt-2 text-sm font-medium text-ink">
+              Belum ada konten yang terbit
+            </p>
+            <p className="mt-1 max-w-md text-xs text-muted">
+              Jadwalkan dan konfirmasi publikasi di Kalender agar daftar performa konten muncul di sini.
+            </p>
+            <div className="mt-3 flex flex-wrap justify-center gap-2">
+              <Link
+                href={`/app/${workspace.id}/calendar`}
+                className={buttonClasses("primary", "sm")}
+              >
+                Buka Kalender Publikasi
+              </Link>
+              <Link
+                href={`/app/${workspace.id}/content`}
+                className={buttonClasses("secondary", "sm")}
+              >
+                Buka Produksi
+              </Link>
+            </div>
+          </div>
+        ) : data.publications.length === 0 && hasFilter ? (
+          <div className="flex flex-col items-center justify-center px-5 py-6 text-center">
+            <SearchIcon className="h-5 w-5 text-muted" />
+            <p className="mt-2 text-sm font-medium text-ink">
+              Tidak ada konten pada filter ini
+            </p>
+            <p className="mt-1 max-w-sm text-xs text-muted">
+              Ubah filter platform, cakupan tanggal ({dateScope === "observed_at" ? "tanggal pencatatan" : "tanggal terbit"}), atau rentang waktu.
+            </p>
+            <div className="mt-3">
+              <Button variant="secondary" size="sm" onClick={handleResetFilters}>
+                Hapus filter
+              </Button>
+            </div>
+          </div>
+        ) : visiblePubs.length === 0 ? (
+          <div className="flex flex-col items-center justify-center px-5 py-6 text-center">
+            <p className="text-sm font-medium text-ink">
+              Tidak ada konten yang cocok dengan &ldquo;{tableQuery}&rdquo;
+            </p>
+            <div className="mt-2.5">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => setTableQuery("")}
+              >
+                Reset pencarian
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[780px] border-collapse text-left text-sm">
+                <thead>
+                  <tr className="border-b border-border bg-canvas/60 text-xs font-medium text-muted">
+                    <th className="px-4 py-2.5 sm:px-5">Konten &amp; Platform</th>
+                    <th className="px-3 py-2.5">
+                      <button
+                        type="button"
+                        onClick={() => handleSort("published_at")}
+                        className="inline-flex items-center gap-1 hover:text-ink cursor-pointer"
+                      >
+                        Tgl terbit {sortIcon("published_at")}
+                      </button>
+                    </th>
+                    <th className="px-3 py-2.5 text-right">
+                      <button
+                        type="button"
+                        onClick={() => handleSort("views")}
+                        className="inline-flex items-center gap-1 hover:text-ink cursor-pointer"
+                      >
+                        Penayangan {sortIcon("views")}
+                      </button>
+                    </th>
+                    <th className="px-3 py-2.5 text-right">
+                      <button
+                        type="button"
+                        onClick={() => handleSort("likes")}
+                        className="inline-flex items-center gap-1 hover:text-ink cursor-pointer"
+                      >
+                        Suka {sortIcon("likes")}
+                      </button>
+                    </th>
+                    <th className="px-3 py-2.5 text-right">
+                      <button
+                        type="button"
+                        onClick={() => handleSort("comments")}
+                        className="inline-flex items-center gap-1 hover:text-ink cursor-pointer"
+                      >
+                        Komentar {sortIcon("comments")}
+                      </button>
+                    </th>
+                    <th className="px-3 py-2.5 text-right">
+                      <button
+                        type="button"
+                        onClick={() => handleSort("shares")}
+                        className="inline-flex items-center gap-1 hover:text-ink cursor-pointer"
+                      >
+                        Dibagikan {sortIcon("shares")}
+                      </button>
+                    </th>
+                    <th className="px-3 py-2.5">
+                      <button
+                        type="button"
+                        onClick={() => handleSort("observed_at")}
+                        className="inline-flex items-center gap-1 hover:text-ink cursor-pointer"
+                      >
+                        Terakhir diperbarui {sortIcon("observed_at")}
+                      </button>
+                    </th>
+                    <th className="px-4 py-2.5 text-right sm:px-5">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border/80 tabular-nums">
+                  {visiblePubs.map((pub) => {
+                    const latest = pub.latest_snapshot;
+                    return (
+                      <tr
+                        key={pub.publication_id}
+                        className="transition-colors hover:bg-canvas/55"
+                      >
+                        <td className="px-4 py-3 sm:px-5">
+                          <button
+                            type="button"
+                            onClick={() => setDrawerPubId(pub.publication_id)}
+                            className="flex min-w-0 items-center gap-2.5 text-left cursor-pointer"
+                          >
+                            <ContentThumb
+                              workspaceId={workspace.id}
+                              assetId={pub.thumbnail_asset_id}
+                              title={pub.content_title}
+                            />
+                            <div className="min-w-0">
+                              <p className="max-w-[230px] truncate text-[13px] font-semibold text-ink hover:text-app-accent">
+                                {pub.content_title}
+                              </p>
+                              <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                                <PlatformTag platform={pub.platform} compact />
+                                <span className="text-[11px] text-muted">
+                                  {CONTENT_FORMAT_LABELS[pub.content_format] ??
+                                    pub.content_format}
+                                </span>
+                              </div>
+                            </div>
+                          </button>
+                        </td>
+
+                        <td className="px-3 py-3 text-xs text-muted whitespace-nowrap">
+                          {formatShortDateInTimezone(
+                            pub.published_at,
+                            workspace.timezone,
+                          )}
+                        </td>
+
+                        <td className="px-3 py-3 text-right font-medium text-ink">
+                          {formatNullableInteger(latest?.views)}
+                        </td>
+                        <td className="px-3 py-3 text-right text-ink">
+                          {formatNullableInteger(latest?.likes)}
+                        </td>
+                        <td className="px-3 py-3 text-right text-ink">
+                          {formatNullableInteger(latest?.comments)}
+                        </td>
+                        <td className="px-3 py-3 text-right text-ink">
+                          {formatNullableInteger(latest?.shares)}
+                        </td>
+
+                        <td className="px-3 py-3 text-xs text-muted whitespace-nowrap">
+                          {latest ? (
+                            <span>
+                              {formatDateTimeInTimezone(
+                                latest.observed_at,
+                                workspace.timezone,
+                              )}
+                              <span className="ml-1 text-[11px]">
+                                ({pub.snapshot_count})
+                              </span>
+                            </span>
+                          ) : (
+                            "—"
+                          )}
+                        </td>
+
+                        <td className="px-4 py-3 text-right whitespace-nowrap sm:px-5">
+                          <div className="inline-flex items-center justify-end gap-1.5">
+                            {canEdit ? (
+                              <Button
+                                variant="secondary"
+                                size="sm"
+                                onClick={() => openRecordNew(pub.publication_id)}
+                              >
+                                {latest ? "Catat" : "Catat metrik"}
+                              </Button>
+                            ) : null}
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => setDrawerPubId(pub.publication_id)}
+                            >
+                              Detail
+                            </Button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            {hasMoreRows ? (
+              <div className="border-t border-border/70 px-4 py-2.5 text-center sm:px-5">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("content")}
+                  className="text-xs font-medium text-app-accent hover:underline cursor-pointer"
+                >
+                  Tampilkan seluruh {filteredAndSortedPubs.length} konten terbit →
+                </button>
+              </div>
+            ) : null}
+          </>
+        )}
+      </section>
     );
   };
 
@@ -702,6 +1032,11 @@ export function AnalyticsWorkspace({
               variant="primary"
               size="sm"
               disabled={!hasAnyPublished}
+              title={
+                hasAnyPublished
+                  ? "Catat snapshot metrik manual baru"
+                  : "Konfirmasi minimal satu konten terbit untuk mulai mencatat metrik"
+              }
               onClick={() => openRecordNew(null)}
             >
               <PlusIcon className="h-4 w-4" />
@@ -818,7 +1153,7 @@ export function AnalyticsWorkspace({
                       : "text-muted hover:text-ink"
                   }`}
                 >
-                  Tgl terbit
+                  Tanggal terbit
                 </button>
                 <button
                   type="button"
@@ -838,7 +1173,7 @@ export function AnalyticsWorkspace({
                       : "text-muted hover:text-ink"
                   }`}
                 >
-                  Tgl observasi
+                  Tanggal pencatatan
                 </button>
               </div>
             ) : null}
@@ -887,7 +1222,7 @@ export function AnalyticsWorkspace({
                 htmlFor="analytics-custom-from"
                 className="block text-[11px] font-medium text-muted"
               >
-                Dari ({dateScope === "observed_at" ? "observasi" : "terbit"})
+                Dari ({dateScope === "observed_at" ? "pencatatan" : "terbit"})
               </label>
               <input
                 id="analytics-custom-from"
@@ -934,7 +1269,7 @@ export function AnalyticsWorkspace({
         <p className="text-[11.5px] text-muted">{reportingScopeLabel}</p>
       </div>
 
-      {/* Main Content Area */}
+      {/* Main Content Area — Always preserves structured analytics layout across all data states */}
       {loadError ? (
         <ErrorState
           title="Gagal memuat analitik"
@@ -950,33 +1285,6 @@ export function AnalyticsWorkspace({
         />
       ) : loading ? (
         <AnalyticsSkeleton />
-      ) : !hasAnyPublished ? (
-        /* Empty Workspace — Zero Published Content */
-        <div className="flex flex-col items-center justify-center rounded-[12px] border border-dashed border-border bg-surface px-6 py-14 text-center">
-          <div className="flex h-11 w-11 items-center justify-center rounded-[10px] border border-border bg-canvas text-ink">
-            <CalendarIcon className="h-5 w-5" />
-          </div>
-          <h2 className="mt-4 text-base font-semibold text-ink">
-            Belum ada konten yang terbit
-          </h2>
-          <p className="mt-1 max-w-md text-sm text-muted">
-            Konfirmasi publikasi pertamamu di Kalender atau Produksi agar kamu bisa mulai mencatat dan memantau metrik performa di sini.
-          </p>
-          <div className="mt-5 flex flex-wrap justify-center gap-2">
-            <Link
-              href={`/app/${workspace.id}/calendar`}
-              className={buttonClasses("primary", "sm")}
-            >
-              Buka Kalender
-            </Link>
-            <Link
-              href={`/app/${workspace.id}/content`}
-              className={buttonClasses("secondary", "sm")}
-            >
-              Buka Produksi
-            </Link>
-          </div>
-        </div>
       ) : activeTab === "history" ? (
         /* VIEW 3: Riwayat Metrik */
         <section aria-label="Riwayat snapshot metrik" className="space-y-3">
@@ -996,38 +1304,53 @@ export function AnalyticsWorkspace({
           ) : historyLoading ? (
             <AnalyticsSkeleton />
           ) : historyItems.length === 0 ? (
-            <div className="flex flex-col items-center justify-center rounded-[12px] border border-border bg-surface px-6 py-12 text-center">
+            <div className="flex flex-col items-center justify-center rounded-[12px] border border-border bg-surface px-6 py-7 text-center">
               <HistoryIcon className="h-5 w-5 text-muted" />
-              <h2 className="mt-2.5 text-sm font-semibold text-ink">
-                {hasFilter
-                  ? "Tidak ada riwayat pada filter ini"
-                  : "Belum ada snapshot metrik yang dicatat"}
+              <h2 className="mt-2 text-sm font-semibold text-ink">
+                {!hasAnyPublished
+                  ? "Belum ada konten yang terbit"
+                  : hasFilter
+                    ? "Tidak ada riwayat pada filter ini"
+                    : "Belum ada pencatatan metrik"}
               </h2>
               <p className="mt-1 max-w-sm text-xs text-muted">
-                {hasFilter
-                  ? "Coba perluas rentang tanggal atau pilih semua platform."
-                  : "Catat performa pertama untuk salah satu publikasi terbit agar riwayat observasi tersimpan di sini."}
+                {!hasAnyPublished
+                  ? "Konfirmasi publikasi konten di Kalender terlebih dahulu untuk mulai mencatat riwayat metrik."
+                  : hasFilter
+                    ? "Coba perluas rentang tanggal atau pilih semua platform."
+                    : "Catat performa pertama untuk salah satu publikasi terbit agar riwayat pencatatan tersimpan di sini."}
               </p>
-              <div className="mt-4 flex flex-wrap justify-center gap-2">
-                {hasFilter ? (
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={handleResetFilters}
+              <div className="mt-3.5 flex flex-wrap justify-center gap-2">
+                {!hasAnyPublished ? (
+                  <Link
+                    href={`/app/${workspace.id}/calendar`}
+                    className={buttonClasses("primary", "sm")}
                   >
-                    Hapus filter
-                  </Button>
-                ) : null}
-                {canEdit ? (
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    onClick={() => openRecordNew(null)}
-                  >
-                    <PlusIcon className="h-4 w-4" />
-                    Catat metrik
-                  </Button>
-                ) : null}
+                    Buka Kalender Publikasi
+                  </Link>
+                ) : (
+                  <>
+                    {hasFilter ? (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={handleResetFilters}
+                      >
+                        Hapus filter
+                      </Button>
+                    ) : null}
+                    {canEdit ? (
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        onClick={() => openRecordNew(null)}
+                      >
+                        <PlusIcon className="h-4 w-4" />
+                        Catat metrik
+                      </Button>
+                    ) : null}
+                  </>
+                )}
               </div>
             </div>
           ) : (
@@ -1035,7 +1358,7 @@ export function AnalyticsWorkspace({
               <table className="w-full min-w-[780px] border-collapse text-left text-sm">
                 <thead>
                   <tr className="border-b border-border bg-canvas/70 text-xs font-medium text-muted">
-                    <th className="px-4 py-2.5">Waktu observasi</th>
+                    <th className="px-4 py-2.5">Waktu pencatatan</th>
                     <th className="px-3 py-2.5">Konten &amp; Platform</th>
                     <th className="px-3 py-2.5 text-right">Penayangan</th>
                     <th className="px-3 py-2.5 text-right">Suka</th>
@@ -1190,7 +1513,7 @@ export function AnalyticsWorkspace({
                 Sebelumnya
               </Button>
               <span className="text-xs text-muted tabular-nums">
-                Halaman {historyPage} dari {historyTotalPages} · {historyMeta.total} snapshot
+                Halaman {historyPage} dari {historyTotalPages} · {historyMeta.total} pencatatan
               </span>
               <Button
                 variant="secondary"
@@ -1212,70 +1535,66 @@ export function AnalyticsWorkspace({
             </div>
           ) : null}
         </section>
-      ) : data.publications.length === 0 && hasFilter ? (
-        /* Filtered Empty State */
-        <div className="flex flex-col items-center justify-center rounded-[12px] border border-border bg-surface px-6 py-12 text-center">
-          <SearchIcon className="h-5 w-5 text-muted" />
-          <h2 className="mt-2.5 text-sm font-semibold text-ink">
-            Tidak ada publikasi pada filter ini
-          </h2>
-          <p className="mt-1 max-w-sm text-xs text-muted">
-            Coba ubah platform, cakupan tanggal ({dateScope === "observed_at" ? "tanggal observasi" : "tanggal terbit"}), atau perluas rentang waktu.
-          </p>
-          <div className="mt-4">
-            <Button variant="secondary" size="sm" onClick={handleResetFilters}>
-              Hapus filter
-            </Button>
-          </div>
-        </div>
       ) : activeTab === "overview" ? (
-        /* VIEW 1: Ringkasan */
+        /* VIEW 1: Ringkasan — All 5 sections always rendered with independent empty states */
         <div className="space-y-5">
-          {/* Prompt banner only when published content exists but zero metrics recorded yet */}
-          {!hasAnyMetrics && canEdit ? (
-            <div className="flex flex-col gap-3 rounded-[12px] border border-app-accent/25 bg-app-accent/[0.045] px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+          {/* Prompt bar only when published content exists in scope without recorded metrics */}
+          {data.publications.length > 0 && !hasAnyMetrics && canEdit ? (
+            <div className="flex flex-col gap-3 rounded-[12px] border border-app-accent/25 bg-app-accent/[0.045] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <p className="text-sm font-semibold text-ink">
                   {data.summary.publications_count} publikasi terbit belum memiliki catatan metrik
                 </p>
                 <p className="mt-0.5 text-xs text-muted">
-                  Tambahkan snapshot performa manual pertamamu agar grafik dan perbandingan platform mulai terbentuk.
+                  Tambahkan pencatatan performa manual agar grafik dan perbandingan platform mulai terisi.
                 </p>
               </div>
               <Button
                 variant="primary"
                 size="sm"
-                onClick={() => openRecordNew(data.publications[0]?.publication_id ?? null)}
+                onClick={() =>
+                  openRecordNew(data.publications[0]?.publication_id ?? null)
+                }
               >
                 <PlusIcon className="h-4 w-4" />
-                Catat metrik pertama
+                Catat metrik
               </Button>
             </div>
           ) : null}
 
-          {/* 5 KPI Cards */}
+          {/* Section 1: KPI Cards (synchronized with performance & platform comparison charts) */}
           <section
             aria-label="Ringkasan metrik utama"
             className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5"
           >
             {kpiCards.map((card) => {
               const Icon = card.icon;
+              const isSelected = chartMetric === card.key;
               return (
                 <button
                   key={card.key}
                   type="button"
+                  aria-pressed={isSelected}
                   onClick={() => setChartMetric(card.key)}
-                  className={`flex flex-col justify-between rounded-[12px] border bg-surface p-4 text-left transition-colors cursor-pointer ${
-                    chartMetric === card.key
-                      ? "border-app-accent/60 ring-1 ring-app-accent/15"
-                      : "border-border hover:border-ink/25"
+                  className={`flex flex-col justify-between rounded-[12px] border p-4 text-left transition-colors cursor-pointer ${
+                    isSelected
+                      ? "border-app-accent/65 bg-app-accent/[0.025] ring-1 ring-app-accent/15"
+                      : "border-border bg-surface hover:border-ink/25"
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[12.5px] font-medium text-muted">
+                    <span
+                      className={`text-[12.5px] font-medium ${
+                        isSelected ? "text-app-accent" : "text-muted"
+                      }`}
+                    >
                       {card.label}
                     </span>
-                    <Icon className="h-[18px] w-[18px] text-muted" />
+                    <Icon
+                      className={`h-[18px] w-[18px] ${
+                        isSelected ? "text-app-accent" : "text-muted"
+                      }`}
+                    />
                   </div>
 
                   <p className="mt-2.5 text-2xl font-semibold tracking-tight text-ink tabular-nums">
@@ -1318,18 +1637,26 @@ export function AnalyticsWorkspace({
             })}
           </section>
 
-          {/* Performance Line Chart */}
+          {/* Section 2: Performance Chart Container */}
           <PerformanceLineChart
             series={data.series ?? []}
             metricKey={chartMetric}
             onMetricChange={setChartMetric}
             truncated={data.series_truncated}
+            hasAnyPublished={hasAnyPublished}
+            hasFilter={hasFilter}
+            canEdit={canEdit}
+            onRecordMetric={() =>
+              openRecordNew(data.publications[0]?.publication_id ?? null)
+            }
+            onResetFilters={handleResetFilters}
           />
 
-          {/* Platform Performance & Top Performing Split */}
-          <div className="grid gap-5 xl:grid-cols-[1.45fr_1fr] xl:items-start">
+          {/* Section 3 & 4: Platform Performance Comparison + Publication Activity Summary */}
+          <div className="grid gap-5 xl:grid-cols-[1.55fr_1fr] xl:items-stretch">
             <PlatformComparisonSection
               byPlatform={data.by_platform}
+              metricKey={chartMetric}
               selectedPlatform={platformFilter}
               onSelectPlatform={(next) =>
                 applyFilters({
@@ -1342,331 +1669,211 @@ export function AnalyticsWorkspace({
               }
             />
 
-            {/* Top Performing Preview */}
-            <section className="rounded-[12px] border border-border bg-surface p-4 sm:p-5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <TrophyIcon className="h-[18px] w-[18px] text-ink" />
-                  <h2 className="text-[15px] font-semibold text-ink sm:text-[16px]">
-                    Konten teratas
-                  </h2>
+            {/* Publication Activity Summary */}
+            <section
+              aria-label="Ringkasan aktivitas publikasi"
+              className="flex h-full flex-col justify-between rounded-[12px] border border-border bg-surface p-4 sm:p-5"
+            >
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <ActivityIcon className="h-[18px] w-[18px] text-muted" />
+                    <h2 className="text-[15px] font-semibold text-ink sm:text-[16px]">
+                      Aktivitas publikasi
+                    </h2>
+                  </div>
+                  {hasAnyMetrics ? (
+                    <button
+                      type="button"
+                      onClick={() => handleTabSwitch("history")}
+                      className="text-xs font-medium text-app-accent hover:underline cursor-pointer"
+                    >
+                      Riwayat →
+                    </button>
+                  ) : null}
                 </div>
-                <select
-                  aria-label="Urutkan konten teratas berdasarkan metrik"
-                  value={topMetric}
-                  onChange={(e) =>
-                    setTopMetric(e.target.value as AnalyticsMetricKey)
-                  }
-                  className="min-h-8 rounded-[7px] border border-border bg-canvas px-2 text-xs font-medium text-ink focus:border-app-accent focus:outline-none cursor-pointer"
-                >
-                  {ANALYTICS_METRIC_OPTIONS.map((opt) => (
-                    <option key={opt.key} value={opt.key}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
+
+                <dl className="mt-3 divide-y divide-border/70 text-sm tabular-nums">
+                  <div className="flex items-center justify-between gap-3 py-2.5">
+                    <dt className="text-[13px] text-muted">Publikasi terbit</dt>
+                    <dd className="font-semibold text-ink">
+                      {data.summary.publications_count}
+                      {hasFilter &&
+                      totalPublishedWorkspace !== data.summary.publications_count ? (
+                        <span className="ml-1 text-xs font-normal text-muted">
+                          / {totalPublishedWorkspace} total
+                        </span>
+                      ) : null}
+                    </dd>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-3 py-2.5">
+                    <dt className="text-[13px] text-muted">Publikasi tercatat</dt>
+                    <dd className="font-semibold text-ink">
+                      {data.summary.publications_with_metrics}
+                      {data.summary.publications_count > 0 ? (
+                        <span className="ml-1 text-xs font-normal text-muted">
+                          / {data.summary.publications_count}
+                        </span>
+                      ) : null}
+                    </dd>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-3 py-2.5">
+                    <dt className="text-[13px] text-muted">Total pencatatan</dt>
+                    <dd className="font-semibold text-ink">
+                      {totalSnapshotsInScope}
+                    </dd>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-3 py-2.5">
+                    <dt className="text-[13px] text-muted">Terakhir diperbarui</dt>
+                    <dd className="text-xs font-medium text-ink">
+                      {latestObservedAt
+                        ? formatDateTimeInTimezone(
+                            latestObservedAt,
+                            workspace.timezone,
+                          )
+                        : "—"}
+                    </dd>
+                  </div>
+                </dl>
               </div>
 
-              {topPerformers.length === 0 ? (
-                <p className="mt-4 rounded-[8px] border border-dashed border-border bg-canvas/50 px-3 py-6 text-center text-xs text-muted">
-                  Belum ada catatan {ANALYTICS_METRIC_LABELS[topMetric].toLowerCase()} untuk dibandingkan.
-                </p>
-              ) : (
-                <ul className="mt-3 divide-y divide-border/70">
-                  {topPerformers.map(({ pub, val }, idx) => (
-                    <li key={pub.publication_id}>
+              {/* Clean borderless contextual footer */}
+              <div className="mt-3 border-t border-border/70 pt-3 text-xs text-muted">
+                {!hasAnyPublished ? (
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span>Belum ada publikasi terbit pada workspace ini.</span>
+                    <Link
+                      href={`/app/${workspace.id}/calendar`}
+                      className="font-medium text-app-accent hover:underline"
+                    >
+                      Buka Kalender →
+                    </Link>
+                  </div>
+                ) : data.publications.length === 0 && hasFilter ? (
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span>Tidak ada publikasi pada filter aktif.</span>
+                    <button
+                      type="button"
+                      onClick={handleResetFilters}
+                      className="font-medium text-app-accent hover:underline cursor-pointer"
+                    >
+                      Hapus filter
+                    </button>
+                  </div>
+                ) : publicationsWithoutMetrics > 0 ? (
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span>
+                      {publicationsWithoutMetrics} publikasi belum memiliki catatan metrik.
+                    </span>
+                    {canEdit ? (
                       <button
                         type="button"
-                        onClick={() => setDrawerPubId(pub.publication_id)}
-                        className="flex w-full items-center gap-3 py-2.5 text-left transition-colors hover:bg-canvas/60 cursor-pointer"
+                        onClick={() => {
+                          const firstUnrecorded = data.publications.find(
+                            (p) => !p.latest_snapshot,
+                          );
+                          openRecordNew(
+                            firstUnrecorded?.publication_id ??
+                              data.publications[0]?.publication_id ??
+                              null,
+                          );
+                        }}
+                        className="font-medium text-app-accent hover:underline cursor-pointer"
                       >
-                        <span className="w-5 shrink-0 text-center text-xs font-semibold text-muted tabular-nums">
-                          {idx + 1}
-                        </span>
-                        <ContentThumb
-                          workspaceId={workspace.id}
-                          assetId={pub.thumbnail_asset_id}
-                          title={pub.content_title}
-                        />
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-[13px] font-medium text-ink">
-                            {pub.content_title}
-                          </p>
-                          <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-muted">
-                            <PlatformTag platform={pub.platform} compact />
-                            <span>{formatShortDateInTimezone(pub.published_at, workspace.timezone)}</span>
-                          </div>
-                        </div>
-                        <span className="shrink-0 text-sm font-semibold text-ink tabular-nums">
-                          {formatMetricValue(val, topMetric)}
-                        </span>
+                        Catat metrik →
                       </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-
-              {data.publications.length > 0 ? (
-                <div className="mt-3 border-t border-border/70 pt-2.5">
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab("content")}
-                    className="text-xs font-medium text-app-accent hover:underline cursor-pointer"
-                  >
-                    Lihat semua performa konten ({data.publications.length}) →
-                  </button>
-                </div>
-              ) : null}
+                    ) : null}
+                  </div>
+                ) : (
+                  <span>
+                    Seluruh publikasi pada cakupan ini sudah memiliki pencatatan metrik manual.
+                  </span>
+                )}
+              </div>
             </section>
           </div>
+
+          {/* Section 5: Content Performance Table */}
+          {renderContentPerformanceSection({
+            showFullControls: false,
+            limitRows: 10,
+          })}
         </div>
       ) : (
         /* VIEW 2: Performa Konten */
         <div className="space-y-4">
-          {/* Top 3 cards */}
+          {/* Top 3 cards (shown only when actual metric data exists) */}
           {topPerformers.length > 0 ? (
             <section
-              aria-label="Tiga konten teratas"
-              className="grid gap-3 md:grid-cols-3"
+              aria-label="Konten teratas"
+              className="space-y-2.5"
             >
-              {topPerformers.slice(0, 3).map(({ pub, val }, idx) => (
-                <button
-                  key={pub.publication_id}
-                  type="button"
-                  onClick={() => setDrawerPubId(pub.publication_id)}
-                  className="flex items-start gap-3 rounded-[12px] border border-border bg-surface p-3.5 text-left transition-colors hover:border-app-accent/50 cursor-pointer"
-                >
-                  <span
-                    className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold tabular-nums ${
-                      idx === 0
-                        ? "bg-lime text-ink"
-                        : "bg-canvas text-muted ring-1 ring-border"
-                    }`}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-muted">
+                  Konten teratas
+                </h2>
+                <div className="flex items-center gap-2 text-xs text-muted">
+                  <span>Berdasarkan:</span>
+                  <select
+                    aria-label="Metrik konten teratas"
+                    value={topMetric}
+                    onChange={(e) =>
+                      setTopMetric(e.target.value as AnalyticsMetricKey)
+                    }
+                    className="min-h-8 rounded-[7px] border border-border bg-surface px-2 text-xs font-medium text-ink focus:border-app-accent focus:outline-none cursor-pointer"
                   >
-                    {idx + 1}
-                  </span>
-                  <ContentThumb
-                    workspaceId={workspace.id}
-                    assetId={pub.thumbnail_asset_id}
-                    title={pub.content_title}
-                  />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-[13px] font-semibold text-ink">
-                      {pub.content_title}
-                    </p>
-                    <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                      <PlatformTag platform={pub.platform} compact />
-                      <span className="text-xs font-semibold text-app-accent tabular-nums">
-                        {formatMetricValue(val, topMetric)}
-                      </span>
+                    {ANALYTICS_METRIC_OPTIONS.map((opt) => (
+                      <option key={opt.key} value={opt.key}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid gap-3 md:grid-cols-3">
+                {topPerformers.slice(0, 3).map(({ pub, val }, idx) => (
+                  <button
+                    key={pub.publication_id}
+                    type="button"
+                    onClick={() => setDrawerPubId(pub.publication_id)}
+                    className="flex items-start gap-3 rounded-[12px] border border-border bg-surface p-3.5 text-left transition-colors hover:border-app-accent/50 cursor-pointer"
+                  >
+                    <span
+                      className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold tabular-nums ${
+                        idx === 0
+                          ? "bg-lime text-ink"
+                          : "bg-canvas text-muted ring-1 ring-border"
+                      }`}
+                    >
+                      {idx + 1}
+                    </span>
+                    <ContentThumb
+                      workspaceId={workspace.id}
+                      assetId={pub.thumbnail_asset_id}
+                      title={pub.content_title}
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[13px] font-semibold text-ink">
+                        {pub.content_title}
+                      </p>
+                      <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                        <PlatformTag platform={pub.platform} compact />
+                        <span className="text-xs font-semibold text-app-accent tabular-nums">
+                          {formatMetricValue(val, topMetric)}
+                        </span>
+                      </div>
                     </div>
-                  </div>
-                </button>
-              ))}
+                  </button>
+                ))}
+              </div>
             </section>
           ) : null}
 
-          {/* Search & metric selector for top performers */}
-          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-            <div className="relative min-w-0 flex-1 sm:max-w-sm">
-              <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2 text-muted" />
-              <label htmlFor="analytics-content-search" className="sr-only">
-                Cari konten terbit
-              </label>
-              <input
-                id="analytics-content-search"
-                type="text"
-                value={tableQuery}
-                onChange={(e) => setTableQuery(e.target.value)}
-                placeholder="Cari judul konten atau platform..."
-                className="block min-h-9 w-full rounded-[8px] border border-border bg-surface py-1.5 pr-3 pl-8 text-sm text-ink placeholder:text-muted/70 focus:border-app-accent focus:outline-none"
-              />
-            </div>
-
-            <div className="flex items-center gap-2 text-xs text-muted">
-              <span>Urutkan teratas:</span>
-              <select
-                aria-label="Metrik unggulan"
-                value={topMetric}
-                onChange={(e) =>
-                  setTopMetric(e.target.value as AnalyticsMetricKey)
-                }
-                className="min-h-8 rounded-[7px] border border-border bg-surface px-2 text-xs font-medium text-ink focus:border-app-accent focus:outline-none cursor-pointer"
-              >
-                {ANALYTICS_METRIC_OPTIONS.map((opt) => (
-                  <option key={opt.key} value={opt.key}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          {/* Sortable content table */}
-          {filteredAndSortedPubs.length === 0 ? (
-            <p className="rounded-[10px] border border-border bg-surface py-10 text-center text-xs text-muted">
-              Tidak ada konten terbit yang cocok dengan pencarian &ldquo;{tableQuery}&rdquo;.
-            </p>
-          ) : (
-            <div className="overflow-x-auto rounded-[12px] border border-border bg-surface">
-              <table className="w-full min-w-[780px] border-collapse text-left text-sm">
-                <thead>
-                  <tr className="border-b border-border bg-canvas/70 text-xs font-medium text-muted">
-                    <th className="px-4 py-2.5">Konten &amp; Platform</th>
-                    <th className="px-3 py-2.5">
-                      <button
-                        type="button"
-                        onClick={() => handleSort("published_at")}
-                        className="inline-flex items-center gap-1 hover:text-ink cursor-pointer"
-                      >
-                        Tgl terbit {sortIcon("published_at")}
-                      </button>
-                    </th>
-                    <th className="px-3 py-2.5 text-right">
-                      <button
-                        type="button"
-                        onClick={() => handleSort("views")}
-                        className="inline-flex items-center gap-1 hover:text-ink cursor-pointer"
-                      >
-                        Penayangan {sortIcon("views")}
-                      </button>
-                    </th>
-                    <th className="px-3 py-2.5 text-right">
-                      <button
-                        type="button"
-                        onClick={() => handleSort("likes")}
-                        className="inline-flex items-center gap-1 hover:text-ink cursor-pointer"
-                      >
-                        Suka {sortIcon("likes")}
-                      </button>
-                    </th>
-                    <th className="px-3 py-2.5 text-right">
-                      <button
-                        type="button"
-                        onClick={() => handleSort("comments")}
-                        className="inline-flex items-center gap-1 hover:text-ink cursor-pointer"
-                      >
-                        Komentar {sortIcon("comments")}
-                      </button>
-                    </th>
-                    <th className="px-3 py-2.5 text-right">
-                      <button
-                        type="button"
-                        onClick={() => handleSort("shares")}
-                        className="inline-flex items-center gap-1 hover:text-ink cursor-pointer"
-                      >
-                        Dibagikan {sortIcon("shares")}
-                      </button>
-                    </th>
-                    <th className="px-3 py-2.5">
-                      <button
-                        type="button"
-                        onClick={() => handleSort("observed_at")}
-                        className="inline-flex items-center gap-1 hover:text-ink cursor-pointer"
-                      >
-                        Observasi terakhir {sortIcon("observed_at")}
-                      </button>
-                    </th>
-                    <th className="px-4 py-2.5 text-right">Aksi</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border/80 tabular-nums">
-                  {filteredAndSortedPubs.map((pub) => {
-                    const latest = pub.latest_snapshot;
-                    return (
-                      <tr
-                        key={pub.publication_id}
-                        className="transition-colors hover:bg-canvas/55"
-                      >
-                        <td className="px-4 py-3">
-                          <button
-                            type="button"
-                            onClick={() => setDrawerPubId(pub.publication_id)}
-                            className="flex min-w-0 items-center gap-2.5 text-left cursor-pointer"
-                          >
-                            <ContentThumb
-                              workspaceId={workspace.id}
-                              assetId={pub.thumbnail_asset_id}
-                              title={pub.content_title}
-                            />
-                            <div className="min-w-0">
-                              <p className="max-w-[230px] truncate text-[13px] font-semibold text-ink hover:text-app-accent">
-                                {pub.content_title}
-                              </p>
-                              <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                                <PlatformTag platform={pub.platform} compact />
-                                <span className="text-[11px] text-muted">
-                                  {CONTENT_FORMAT_LABELS[pub.content_format] ??
-                                    pub.content_format}
-                                </span>
-                              </div>
-                            </div>
-                          </button>
-                        </td>
-
-                        <td className="px-3 py-3 text-xs text-muted whitespace-nowrap">
-                          {formatShortDateInTimezone(
-                            pub.published_at,
-                            workspace.timezone,
-                          )}
-                        </td>
-
-                        <td className="px-3 py-3 text-right font-medium text-ink">
-                          {formatNullableInteger(latest?.views)}
-                        </td>
-                        <td className="px-3 py-3 text-right text-ink">
-                          {formatNullableInteger(latest?.likes)}
-                        </td>
-                        <td className="px-3 py-3 text-right text-ink">
-                          {formatNullableInteger(latest?.comments)}
-                        </td>
-                        <td className="px-3 py-3 text-right text-ink">
-                          {formatNullableInteger(latest?.shares)}
-                        </td>
-
-                        <td className="px-3 py-3 text-xs text-muted whitespace-nowrap">
-                          {latest ? (
-                            <span>
-                              {formatDateTimeInTimezone(
-                                latest.observed_at,
-                                workspace.timezone,
-                              )}
-                              <span className="ml-1 text-[11px]">
-                                ({pub.snapshot_count})
-                              </span>
-                            </span>
-                          ) : (
-                            "Belum dicatat"
-                          )}
-                        </td>
-
-                        <td className="px-4 py-3 text-right whitespace-nowrap">
-                          <div className="inline-flex items-center justify-end gap-1.5">
-                            {canEdit ? (
-                              <Button
-                                variant="secondary"
-                                size="sm"
-                                onClick={() => openRecordNew(pub.publication_id)}
-                              >
-                                Catat
-                              </Button>
-                            ) : null}
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => setDrawerPubId(pub.publication_id)}
-                            >
-                              Detail
-                            </Button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
+          {renderContentPerformanceSection({ showFullControls: true })}
         </div>
       )}
 
